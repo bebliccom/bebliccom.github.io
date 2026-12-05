@@ -1,0 +1,227 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bebliccom · Pedidos</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font-family:Inter,system-ui,sans-serif;color:#2B2B2B;background:#F7F1E3;display:flex;flex-direction:column;overflow:hidden;font-size:16px}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:#8A6D1D}
+.top{background:#2B2B2B;color:#F7F1E3;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none}
+.brand{display:flex;align-items:center;gap:8px;font-family:Poppins,sans-serif;font-weight:800;font-size:21px}
+.views{display:flex;gap:4px;background:#3a3833;border-radius:999px;padding:4px}
+.views button{border:0;background:transparent;color:#D9D2C3;min-height:36px;padding:0 14px;border-radius:999px;font-weight:600;font-size:14px;cursor:pointer}
+.views button[aria-pressed="true"]{background:#D4AF37;color:#2B2B2B}
+.filters{flex:none;padding:10px 0 6px;background:#F7F1E3;border-bottom:1px solid #ECE4D2}
+.search{margin:0 14px 8px;display:block}
+.search input{width:100%;min-height:44px;border:1.5px solid #CFC5AE;border-radius:12px;padding:0 14px;background:#fff;font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:0 14px 4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:40px;padding:0 16px;border-radius:999px;border:1.5px solid #CFC5AE;background:transparent;font-weight:600;font-size:14px;cursor:pointer}
+.chips button[aria-pressed="true"]{background:#2B2B2B;color:#F7F1E3;border-color:#2B2B2B}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:12px 14px 96px}
+.upd{font-size:12px;color:#6B6355;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:960px){.grid{grid-template-columns:repeat(3,1fr)}main,.filters{padding-left:24px;padding-right:24px}.search{margin-left:24px;margin-right:24px}.chips{padding-left:24px}}
+.card{background:#fff;border:1px solid #ECE4D2;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px}
+.card .info{flex:1;min-width:0}
+.card h3{margin:0;font-size:15px;font-weight:600;line-height:1.3}
+.card .note{margin:2px 0 0;font-size:12px;color:#5A5A5A}
+.card .price{font-family:Poppins,sans-serif;font-weight:700;font-size:17px;margin-top:4px}
+.card.out{opacity:.55}.card.out .price{text-decoration:line-through}
+.soldout{flex:none;background:#2B2B2B;color:#F7F1E3;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600}
+.qty{flex:none;display:flex;align-items:center;gap:6px}
+.qty button{width:44px;height:44px;border-radius:999px;border:1.5px solid #CFC5AE;background:#fff;font-size:22px;font-weight:700;cursor:pointer;line-height:1}
+.qty .add{width:auto;padding:0 18px;font-size:15px;background:#D4AF37;border-color:#D4AF37}
+.qty b{min-width:22px;text-align:center}
+.sec{font-size:12px;font-weight:700;letter-spacing:2px;color:#8A6D1D;margin:18px 2px 8px}
+.sec:first-of-type{margin-top:4px}
+.legal{font-size:11.5px;color:#6B6355;margin:14px 2px 0;line-height:1.45}
+.empty{text-align:center;color:#6B6355;padding:30px 10px}
+.bar{position:fixed;left:10px;right:10px;bottom:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:20;background:#2B2B2B;color:#F7F1E3;border-radius:16px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 8px 28px rgba(0,0,0,.28);max-width:720px;margin:0 auto}
+.bar .t{font-size:14px;line-height:1.3}.bar .t b{display:block;font-family:Poppins,sans-serif;font-size:18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:999px;background:#D4AF37;color:#2B2B2B!important;font-weight:700;text-decoration:none;border:0;font-size:16px;cursor:pointer}
+.btn.dark{background:#2B2B2B;color:#F7F1E3!important}
+.btn.ghost{background:transparent;border:1.5px solid #CFC5AE}
+.sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.panel{background:#F7F1E3;width:100%;max-width:720px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+@media(min-width:720px){.sheet{align-items:center}.panel{border-radius:20px;max-height:94%}}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ph h2{margin:0;font-family:Poppins,sans-serif;font-size:22px}
+.li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #ECE4D2;padding:6px 0;font-size:15px}
+.li .qty button{width:36px;height:36px;font-size:18px}
+.tot{display:flex;justify-content:space-between;font-weight:700;font-size:17px}
+label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:6px}
+label input,label select,label textarea{font-size:16px;min-height:48px;padding:10px 12px;border:1.5px solid #CFC5AE;border-radius:12px;background:#fff;font-weight:400}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{min-height:48px;border-radius:12px;border:1.5px solid #CFC5AE;background:#fff;font-weight:600;cursor:pointer}
+.seg button[aria-pressed="true"]{background:#2B2B2B;color:#F7F1E3;border-color:#2B2B2B}
+.err{color:#9B2C2C;font-size:14px;margin:0;min-height:1em}
+.small{font-size:13px;color:#5A5A5A;margin:0;line-height:1.45}
+.infov{display:none}.infov.on{display:block}
+.box{background:#fff;border:1px solid #ECE4D2;border-radius:16px;padding:16px;margin-bottom:12px}
+.box h3{margin:0 0 8px;font-family:Poppins,sans-serif;font-size:18px}
+.box p{margin:4px 0;line-height:1.5}
+.map{width:100%;height:240px;border:0;border-radius:14px;margin-top:10px}
+.steps{display:flex;flex-direction:column;gap:10px}.steps div{display:flex;gap:12px}.steps .n{font-family:Poppins,sans-serif;font-weight:800;color:#D4AF37;font-size:24px;line-height:1;min-width:20px}
+#gate{position:fixed;inset:0;background:#2B2B2B;color:#F7F1E3;z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:48px 24px 24px;text-align:center;overflow:auto}
+#gate .box2{max-width:420px;display:flex;flex-direction:column;align-items:center;gap:14px}#gate.hide{display:none}
+#gate h2{margin:0;font-size:22px}
+.card.multi{flex-direction:column;align-items:stretch;gap:8px}.opc{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #ECE4D2;padding-top:8px}.opc .etq{font-size:13px;color:#5A5A5A;font-weight:600}.opc .price{margin-top:0}
+</style></head><body>
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gt"><div class="box2">
+<svg width="96" height="70" aria-hidden="true" viewBox="0 0 150 110"><g fill="none" stroke="#F7F1E3" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 48 h32 l-4 54 h-24 z"/><path d="M34 48 l6 -20 h8"/><path d="M104 42 h32 l-3 60 h-26 z"/><path d="M104 42 l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7"/></g><path d="M68 6 h14 v16 c0 6 12 10 12 22 v52 a6 6 0 0 1 -6 6 h-26 a6 6 0 0 1 -6 -6 v-52 c0 -12 12 -16 12 -22 z" fill="#D4AF37"/></svg>
+<div style="font-family:Poppins,sans-serif;font-weight:800;font-size:38px">bebliccom</div>
+<h2 id="gt">¿Eres mayor de 18 años?</h2>
+<p style="margin:0;color:#D9D2C3">En este sitio hay bebidas alcohólicas. Para entrar debes ser mayor de edad.</p>
+<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center"><button class="btn" id="si">Sí, soy mayor de edad</button><button class="btn ghost" id="no" style="color:#F7F1E3!important;border-color:#6B6355">No, soy menor</button></div>
+<p id="msg" role="status" style="margin:0"></p>
+<p class="legal" style="color:#B5AD9C">El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad.</p></div></div>
+
+<header class="top"><div class="brand"><svg width="38" height="28" aria-hidden="true" viewBox="0 0 150 110"><g fill="none" stroke="#F7F1E3" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 48 h32 l-4 54 h-24 z"/><path d="M34 48 l6 -20 h8"/><path d="M104 42 h32 l-3 60 h-26 z"/><path d="M104 42 l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7"/></g><path d="M68 6 h14 v16 c0 6 12 10 12 22 v52 a6 6 0 0 1 -6 6 h-26 a6 6 0 0 1 -6 -6 v-52 c0 -12 12 -16 12 -22 z" fill="#D4AF37"/></svg>bebliccom</div>
+<div class="views" role="group" aria-label="Secciones"><button data-v="cat" aria-pressed="true">Pedir</button><button data-v="info" aria-pressed="false">Info</button></div></header>
+
+<div class="filters" id="filters">
+<label class="search"><span style="position:absolute;left:-9999px">Buscar producto</span><input id="q" type="search" placeholder="Buscar: Pilsen, aguardiente, gaseosa…" autocomplete="off" enterkeyhint="search"></label>
+<div class="chips" role="group" aria-label="Categorías"><button data-f="todo" aria-pressed="true">Todo</button><button data-f="Cervezas" aria-pressed="false">Cervezas</button><button data-f="Licores" aria-pressed="false">Licores</button><button data-f="Gaseosas y bebidas" aria-pressed="false">Gaseosas</button><button data-f="Pasabocas" aria-pressed="false">Pasabocas</button></div></div>
+
+<main id="main">
+<section id="vcat"><p class="upd" id="act">Precios sujetos a cambio y a disponibilidad.</p><div id="lista"></div>
+<p class="legal">El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad. Precios en pesos colombianos; el domicilio se cobra según la distancia.</p></section>
+<section id="vinfo" class="infov">
+<div class="box"><h3>Cómo pedir</h3><div class="steps"><div><span class="n">1</span><p>Toca <b>Agregar</b> en los productos que quieras.</p></div><div><span class="n">2</span><p>Toca <b>Ver pedido</b>, escribe tu nombre y dirección.</p></div><div><span class="n">3</span><p>Envía el pedido por WhatsApp. Te confirmamos el total con el domicilio.</p></div></div>
+<p class="small" style="margin-top:10px">Pagas en efectivo, Nequi, Daviplata o transferencia. También puedes recoger en el local.</p></div>
+<div class="box"><h3>Horario</h3><p>Domingo, lunes, miércoles y jueves: 5:00 p.m. a 12:00 a.m.</p><p>Viernes, sábado y vísperas de festivo: 5:00 p.m. a 4:00 a.m.</p><p>Martes: cerrado</p></div>
+<div class="box"><h3>Dónde estamos</h3><p>Carrera 101A # 104B-01<br>Barrio Nueva Civilización · Apartadó, Antioquia</p>
+<p style="margin-top:10px"><a class="btn dark" href="https://www.google.com/maps/search/?api=1&query=Carrera+101A+%23104B-01,+Nueva+Civilizaci%C3%B3n,+Apartad%C3%B3,+Antioquia" target="_blank" rel="noopener">Cómo llegar</a></p>
+<iframe class="map" title="Ubicación de Bebliccom en el mapa" loading="lazy" data-src="https://maps.google.com/maps?q=Carrera+101A+%23104B-01,+Nueva+Civilizaci%C3%B3n,+Apartad%C3%B3,+Antioquia&z=16&output=embed" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+<div class="box"><h3>Contacto</h3><p><a href="https://wa.me/573116054569" target="_blank" rel="noopener">WhatsApp 311 605 4569</a></p><p><a href="https://www.instagram.com/bebliccom/" target="_blank" rel="noopener">Instagram @bebliccom</a></p></div>
+<p class="legal">El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad. © 2026 Bebliccom</p>
+</section>
+</main>
+
+<div class="bar" id="bar"><div class="t" id="barTxt"><span>Tu pedido está vacío</span></div><button class="btn" id="ver">Ver pedido</button></div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="pt"><div class="panel">
+<div class="ph"><h2 id="pt">Tu pedido</h2><button class="btn ghost" id="cerrar" style="min-height:40px">Seguir comprando</button></div>
+<div id="items"></div>
+<div class="tot"><span>Subtotal</span><span id="sub">$0</span></div>
+<p class="small">El domicilio se cobra aparte según la distancia; te lo confirmamos por WhatsApp.</p>
+<label>Tu nombre<input id="fNom" autocomplete="name" autocapitalize="words" enterkeyhint="next"></label>
+<div><div style="font-size:14px;font-weight:600;margin-bottom:6px">Entrega</div><div class="seg" role="group" aria-label="Entrega"><button data-t="Domicilio" aria-pressed="true">Domicilio</button><button data-t="Recojo en el local" aria-pressed="false">Recojo en el local</button></div></div>
+<label id="lDir">Dirección y barrio<input id="fDir" autocomplete="street-address" enterkeyhint="next"></label>
+<label>Forma de pago<select id="fPago"><option>Efectivo</option><option>Nequi</option><option>Daviplata</option><option>Transferencia</option></select></label>
+<label>Nota (opcional)<textarea id="fNota" rows="2" placeholder="Ej.: bien frías, timbre dañado…"></textarea></label>
+<p class="err" id="err" role="alert"></p>
+<a class="btn" id="enviar" href="https://wa.me/573116054569" target="_blank" rel="noopener" style="min-height:54px;font-size:17px">Enviar pedido por WhatsApp</a>
+<p class="legal" style="margin:0">Pedidos de licor solo para mayores de 18 años; al entregar podemos pedir tu documento. El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad.</p>
+</div></div>
+<div class="sheet" id="ok" role="dialog" aria-modal="true" aria-labelledby="okt"><div class="panel" style="text-align:center;align-items:center">
+<div style="font-size:44px;line-height:1">✅</div>
+<h2 id="okt" style="margin:0;font-family:Poppins,sans-serif;font-size:22px">¡Listo! Abrimos WhatsApp con tu pedido</h2>
+<p class="small" id="okRes"></p>
+<p class="small">Si WhatsApp no se abrió o no alcanzaste a enviar el mensaje, tócalo de nuevo:</p>
+<a class="btn dark" id="reenviar" href="#" target="_blank" rel="noopener" style="width:100%">Reenviar pedido</a>
+<button class="btn" id="otro" style="width:100%">Hacer otro pedido</button>
+</div></div>
+
+<script>
+(function(){
+var URL_CATALOGO='https://ukxqgvbqnrlygclmlkzc.supabase.co/rest/v1/rpc/catalogo_publico', CLAVE='sb_publishable_gHOU7waeWuij23nzdqwh2g_lAM7BBcK';
+var RESPALDO=[];
+var ORDEN=['Cervezas','Licores','Gaseosas y bebidas','Pasabocas'];
+var $=function(id){return document.getElementById(id)};
+var fmt=function(n){return '$'+Number(n).toLocaleString('es-CO')};
+function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML}
+function norm(t){return String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}
+// Edad
+var g=$('gate'),ok=false;try{ok=localStorage.getItem('bebliccom18')==='1'}catch(e){}
+if(ok)g.classList.add('hide');
+$('si').onclick=function(){g.classList.add('hide');try{localStorage.setItem('bebliccom18','1')}catch(e){}};
+$('no').onclick=function(){$('msg').textContent='Gracias por tu honestidad. Vuelve cuando cumplas 18 años.'};
+// Estado
+var productos=[],cart={},filtro='todo',busca='';
+try{cart=JSON.parse(localStorage.getItem('bebliccomCarrito')||'{}')||{}}catch(e){cart={}}
+function guardar(){try{localStorage.setItem('bebliccomCarrito',JSON.stringify(cart))}catch(e){}}
+function clave(p){return p.codigo||p.nombre}
+// Vistas
+var vb=document.querySelectorAll('.views button');
+vb.forEach(function(b){b.onclick=function(){var v=b.getAttribute('data-v');vb.forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
+ $('vcat').style.display=v==='cat'?'':'none';$('vinfo').classList.toggle('on',v==='info');$('filters').style.display=v==='cat'?'':'none';
+ if(v==='info'){var m=document.querySelector('.map');if(m&&!m.src)m.src=m.getAttribute('data-src')}
+ $('main').scrollTop=0}});
+var cb=document.querySelectorAll('.chips button');
+cb.forEach(function(b){b.onclick=function(){filtro=b.getAttribute('data-f');cb.forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});pintar();$('main').scrollTop=0}});
+$('q').oninput=function(){busca=norm(this.value.trim());pintar()};
+function qtyHtml(k,n,nombre){return n?'<div class="qty"><button data-k="'+esc(k)+'" data-d="-1" aria-label="Quitar uno de '+esc(nombre)+'">−</button><b>'+n+'</b><button data-k="'+esc(k)+'" data-d="1" aria-label="Agregar uno más de '+esc(nombre)+'">+</button></div>'
+ :'<div class="qty"><button class="add" data-k="'+esc(k)+'" data-d="1">Agregar</button></div>'}
+function opciones(p){var k=clave(p);
+ if(p.retornable&&p.precioEnvase>0)return [
+  {k:k+'|c',nombre:p.nombre+' (cliente trae envase)',etq:'Con tu envase',precio:p.precio},
+  {k:k+'|s',nombre:p.nombre+' (sin envase, se cobra envase)',etq:'Sin envase (+'+fmt(p.precioEnvase)+')',precio:p.precio+p.precioEnvase}];
+ return [{k:k,nombre:p.nombre,precio:p.precio}]}
+var porOpc={};
+function pintar(){
+ var vis=productos.filter(function(p){return (filtro==='todo'||p.categoria===filtro)&&(!busca||norm(p.nombre).indexOf(busca)>=0)});
+ var html='';
+ ORDEN.forEach(function(c){
+  var ps=vis.filter(function(p){return p.categoria===c}).sort(function(a,b){return (a.agotado-b.agotado)||a.nombre.localeCompare(b.nombre,'es')});
+  if(!ps.length)return;
+  html+='<div class="sec">'+esc(c.toUpperCase())+'</div><div class="grid">'+ps.map(function(p){var op=opciones(p);
+   if(op.length===1){var o=op[0],n=(cart[o.k]||{}).n||0;
+    return '<article class="card'+(p.agotado?' out':'')+'"><div class="info"><h3>'+esc(p.nombre)+'</h3>'+(p.nota?'<p class="note">'+esc(p.nota)+'</p>':'')+'<div class="price">'+fmt(p.precio)+'</div></div>'+(p.agotado?'<span class="soldout">Agotado</span>':qtyHtml(o.k,n,o.nombre))+'</article>'}
+   return '<article class="card multi'+(p.agotado?' out':'')+'"><div class="info"><h3>'+esc(p.nombre)+'</h3><p class="note">Retornable. ¿Tienes envase para cambiar?</p>'+
+    (p.agotado?'<div class="price">'+fmt(p.precio)+'</div></div><span class="soldout">Agotado</span>':'</div>'+op.map(function(o){var n=(cart[o.k]||{}).n||0;
+     return '<div class="opc"><div><div class="etq">'+esc(o.etq)+'</div><div class="price">'+fmt(o.precio)+'</div></div>'+qtyHtml(o.k,n,o.nombre)+'</div>'}).join(''))+'</article>'}).join('')+'</div>';
+ });
+ $('lista').innerHTML=html||'<p class="empty">No encontramos ese producto. Prueba con otra palabra o escríbenos por WhatsApp.</p>';
+ resumen()}
+function cambiar(k,d){var o=porOpc[k];if(!o||o.agotado)return;
+ var n=((cart[k]||{}).n||0)+d;if(n>0)cart[k]={n:n,nombre:o.nombre,precio:o.precio};else delete cart[k];guardar();pintar();items()}
+document.addEventListener('click',function(e){var b=e.target.closest('button[data-k]');if(b)cambiar(b.getAttribute('data-k'),+b.getAttribute('data-d'))});
+function lineas(){return Object.keys(cart).map(function(k){return {k:k,n:cart[k].n,nombre:cart[k].nombre,precio:cart[k].precio}})}
+function resumen(){var l=lineas(),u=0,t=0;l.forEach(function(x){u+=x.n;t+=x.n*x.precio});
+ $('barTxt').innerHTML=u?'<span>'+u+(u==1?' producto':' productos')+'</span><b>'+fmt(t)+'</b>':'<span>Agrega productos para armar tu pedido</span>';
+ $('ver').disabled=!u;$('ver').style.opacity=u?1:.5;$('sub').textContent=fmt(t);mensaje()}
+function items(){var l=lineas();$('items').innerHTML=l.length?l.map(function(x){return '<div class="li"><span style="flex:1">'+esc(x.nombre)+'<br><span class="small">'+fmt(x.n*x.precio)+'</span></span>'+qtyHtml(x.k,x.n,x.nombre)+'</div>'}).join(''):'<p class="small">Tu pedido está vacío.</p>';resumen()}
+// Hoja del pedido
+var sh=$('sheet');
+$('ver').onclick=function(){items();sh.classList.add('on')};
+$('cerrar').onclick=function(){sh.classList.remove('on')};
+sh.addEventListener('click',function(e){if(e.target===sh)sh.classList.remove('on')});
+var tipo='Domicilio',sb=document.querySelectorAll('.seg button');
+sb.forEach(function(b){b.onclick=function(){tipo=b.getAttribute('data-t');sb.forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});$('lDir').style.display=tipo==='Domicilio'?'':'none';mensaje()}});
+try{var d0=JSON.parse(localStorage.getItem('bebliccomDatos')||'{}');if(d0.nom)$('fNom').value=d0.nom;if(d0.dir)$('fDir').value=d0.dir}catch(e){}
+['fNom','fDir','fPago','fNota'].forEach(function(id){$(id).addEventListener('input',mensaje);$(id).addEventListener('change',mensaje)});
+function mensaje(){var l=lineas(),t=0,m=['Hola Bebliccom, quiero hacer este pedido:',''];
+ l.forEach(function(x){t+=x.n*x.precio;m.push('• '+x.n+' × '+x.nombre+' — '+fmt(x.n*x.precio))});
+ m.push('','Subtotal: '+fmt(t),'Nombre: '+$('fNom').value.trim(),'Entrega: '+tipo+(tipo==='Domicilio'?' — '+$('fDir').value.trim():''),'Pago: '+$('fPago').value);
+ var nota=$('fNota').value.trim();if(nota)m.push('Nota: '+nota);
+ $('enviar').href='https://wa.me/573116054569?text='+encodeURIComponent(m.join('\n'))}
+$('enviar').onclick=function(e){var err=$('err');
+ if(!lineas().length){err.textContent='Agrega al menos un producto.';e.preventDefault();return}
+ if(!$('fNom').value.trim()){err.textContent='Escribe tu nombre.';$('fNom').focus();e.preventDefault();return}
+ if(tipo==='Domicilio'&&!$('fDir').value.trim()){err.textContent='Escribe la dirección y el barrio.';$('fDir').focus();e.preventDefault();return}
+ err.textContent='';mensaje();try{localStorage.setItem('bebliccomDatos',JSON.stringify({nom:$('fNom').value.trim(),dir:$('fDir').value.trim()}))}catch(x){}
+ var href=$('enviar').href,l=lineas(),u=0,t=0;l.forEach(function(x){u+=x.n;t+=x.n*x.precio});
+ try{localStorage.setItem('bebliccomUltimo',href)}catch(x){}
+ setTimeout(function(){$('reenviar').href=href;$('okRes').textContent=u+(u==1?' producto':' productos')+' · '+fmt(t)+' + domicilio';
+  cart={};guardar();$('fNota').value='';sh.classList.remove('on');pintar();items();$('ok').classList.add('on')},300)};
+$('otro').onclick=function(){$('ok').classList.remove('on');$('main').scrollTop=0};
+
+// Datos
+function cargar(lista,fecha){productos=lista.filter(function(p){return ORDEN.indexOf(p.categoria)>=0});
+ porOpc={};productos.forEach(function(p){opciones(p).forEach(function(o){o.agotado=p.agotado;porOpc[o.k]=o})});
+ if(fecha){Object.keys(cart).forEach(function(k){var o=porOpc[k];if(!o||o.agotado)delete cart[k];else{cart[k].precio=o.precio;cart[k].nombre=o.nombre}});guardar()}
+ if(fecha){var f=new Date(fecha);$('act').textContent='Precios y existencias actualizados: '+f.toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}
+ pintar()}
+$('lista').innerHTML='<p class="empty">Cargando productos…</p>';
+function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Content-Type':'application/json'},body:'{}'})
+ .then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})
+ .then(function(d){if(d&&d.productos)cargar(d.productos,d.actualizado)})
+ .catch(function(){if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
+traer();
+document.addEventListener('visibilitychange',function(){if(!document.hidden)traer()});
+})();
+</script></body></html>
