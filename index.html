@@ -103,6 +103,8 @@ select.in{appearance:auto}
 .cam video{width:100%;height:100%;object-fit:cover;display:block}
 .cam .mira{position:absolute;left:10%;right:10%;top:38%;height:24%;border:3px solid var(--o);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
 .cam.ok .mira{border-color:#3BD16F}
+.camov{position:fixed;inset:0;z-index:15;background:rgba(20,20,20,.55);display:flex;align-items:flex-end;justify-content:center}
+.camovIn{background:var(--b);width:100%;max-width:560px;max-height:96vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 .banner{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ambbg);color:var(--amb);border-radius:16px;padding:12px 14px;margin-bottom:12px;width:100%;border:0;text-align:left;font-size:14px;font-weight:600;cursor:pointer}
 .line{background:var(--b);border:1px solid var(--l);border-radius:16px;padding:12px;margin-bottom:10px}
 .line .info{font-size:13px;color:var(--t2);margin-top:6px;line-height:1.4}
@@ -607,7 +609,7 @@ function formCompra() {
   h += '<div class="two">' + campo('cpFecha', 'Fecha', fecha('cpFecha')) + campo('cpFac', 'Factura # (opcional)', entrada('cpFac', 'autocomplete="off"')) + '</div>';
   h += '<div class="fld"><span class="lb">Pago</span><div class="chips wrap" id="cpCond"><button type="button" class="chip" data-pick="cpCond" data-val="Contado" aria-pressed="' + (prov.condicion !== 'Crédito') + '">De contado</button><button type="button" class="chip" data-pick="cpCond" data-val="Crédito" aria-pressed="' + (prov.condicion === 'Crédito') + '">A crédito</button></div></div>';
   h += '<div class="fld" id="cpMedF"><span class="lb">Medio de pago</span>' + chipsMedio('cpMed', 'Efectivo') + '</div>';
-  h += '<div class="sec">Productos</div><div id="cpLineas"></div>';
+  h += '<div class="sec">Productos</div><button class="btn sec2 full" id="cpScan" type="button" style="margin-bottom:10px">📷 Escanear productos con la cámara</button><div id="cpLineas"></div>';
   h += '<button class="btn sec2 full" id="cpMas" type="button" style="margin-bottom:14px">+ Agregar otro producto</button>';
   h += '<label class="note" style="display:flex;gap:10px;align-items:center;margin:0 2px 14px"><input type="checkbox" id="cpCostos" checked style="width:22px;height:22px"> Actualizar el costo de los productos con esta compra</label>';
   h += campo('cpNotas', 'Notas (opcional)', entrada('cpNotas', 'autocomplete="off"'));
@@ -946,7 +948,7 @@ function pintar() {
 
 var tT;
 function toast(t, malo) { var el = $('toast'); el.textContent = t; el.style.background = malo ? 'var(--red)' : 'var(--grn)'; el.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { el.classList.remove('on'); }, Math.min(9000, 3500 + t.length * 30)); }
-function cerrarSheet(forzar) { if (!forzar && F && F.guardando) return; pararCamara(); F = null; $('sheet').classList.remove('on'); }
+function cerrarSheet(forzar) { if (!forzar && F && F.guardando) return; cerrarOv(); pararCamara(); F = null; $('sheet').classList.remove('on'); }
 
 /* ---------- Eventos ---------- */
 $('nav').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; vista = b.getAttribute('data-v'); window.scrollTo(0, 0); pintar(); });
@@ -1412,11 +1414,20 @@ function cargarZXing() {
     s.onload = ok; s.onerror = function () { mal(new Error('No pude cargar el lector (¿sin internet?).')); }; document.head.appendChild(s);
   });
 }
-function abrirEscaner(titulo, sub, alLeer, modo) {
-  F = { tipo: 'scan' }; CAM.alLeer = alLeer; CAM.modo = modo || ''; CAM.ultimo = '';
-  abrirPanel(cabecera(titulo, sub) + '<div class="cam" id="camBox"><video id="camVid" playsinline muted></video><div class="mira"></div></div>' +
-    '<div id="camMsg" class="note">Apunta al código de barras.</div><div id="camLista"></div>' +
-    '<button class="btn sec2 full" data-close style="margin-top:12px">Listo</button>');
+/* sobre=true: el escáner se abre ENCIMA del formulario actual (compras) y al cerrarlo el formulario sigue igual. */
+function abrirEscaner(titulo, sub, alLeer, modo, sobre) {
+  CAM.alLeer = alLeer; CAM.modo = modo || ''; CAM.ultimo = '';
+  var cuerpo = '<div class="cam" id="camBox"><video id="camVid" playsinline muted></video><div class="mira"></div></div>' +
+    '<div id="camMsg" class="note">Apunta al código de barras.</div><div id="camLista"></div>';
+  if (sobre) {
+    cerrarOv(); pararCamara();
+    var ov = document.createElement('div'); ov.id = 'camOv'; ov.className = 'camov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', titulo);
+    ov.innerHTML = '<div class="camovIn"><div class="ph"><div><h2>' + esc(titulo) + '</h2><div class="note">' + sub + '</div></div><button class="x" id="camX" type="button" aria-label="Cerrar">×</button></div>' + cuerpo + '<button class="btn full" id="camListo" type="button" style="margin-top:12px">Listo, volver a la compra</button></div>';
+    document.body.appendChild(ov);
+  } else {
+    F = { tipo: 'scan' };
+    abrirPanel(cabecera(titulo, sub) + cuerpo + '<button class="btn sec2 full" data-close style="margin-top:12px">Listo</button>');
+  }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('camMsg').innerHTML = '<div class="err">Este celular no deja usar la cámara desde el navegador.</div>'; return; }
   navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false }).then(function (st) {
     CAM.stream = st; var v = $('camVid'); if (!v) return pararCamara();
@@ -1491,6 +1502,65 @@ document.addEventListener('click', function (e) {
   }
 });
 $('btnScan').addEventListener('click', escanearVenta);
+
+/* ---- Compras: escanear suma 1 (en la unidad de compra) a la línea del producto ---- */
+function cerrarOv() { var ov = $('camOv'); if (ov) { pararCamara(); ov.remove(); } }
+function sumarCompra(p) {
+  if (!F || F.tipo !== 'compra') return 0;
+  var i = F.lineas.map(function (l) { return l.producto; }).indexOf(p.nombre);
+  if (i < 0) { i = F.lineas.map(function (l) { return l.producto || ''; }).indexOf(''); if (i < 0) { F.lineas.push({}); i = F.lineas.length - 1; } F.lineas[i].producto = p.nombre; }
+  F.lineas[i].cantidad = (Number(F.lineas[i].cantidad) || 0) + 1;
+  pintarLineas();
+  return F.lineas[i].cantidad;
+}
+function unidadDe(p, n) { var u = (p.unidadCompra || 'unidad').toLowerCase(); return u + (p.factor > 1 ? ' de ' + p.factor : ''); }
+function escanearCompra() {
+  var leidos = [];
+  abrirEscaner('Escanear compra', 'Cada lectura suma 1 a la cantidad del producto', function (cod) {
+    var p = productoPorBarras(cod);
+    if (p) {
+      var n = sumarCompra(p); leidos.unshift(p.nombre);
+      $('camMsg').innerHTML = '<b style="color:var(--grn)">+1 ' + esc(p.nombre) + '</b> · llevas ' + n + ' (' + esc(unidadDe(p)) + ')';
+      $('camLista').innerHTML = '<p class="note">' + leidos.slice(0, 5).map(esc).join(' · ') + (leidos.length > 5 ? ' …' : '') + '</p>';
+      return;
+    }
+    $('camMsg').innerHTML = '<div class="warn">El código <b>' + esc(cod) + '</b> no está registrado.</div>' +
+      (admin() ? '<div class="fld" style="margin-top:8px"><label for="ovProd">¿De qué producto es?</label><input class="in" id="ovProd" list="dlProd" autocomplete="off" placeholder="Escribe el nombre"></div>' +
+        '<div id="ovErr"></div><button class="btn sec2 full" type="button" data-ovasig="' + esc(cod) + '">Guardar código y sumar a la compra</button>' : '<p class="note">Pídele al administrador que lo registre.</p>');
+  }, 'compra', true);
+}
+document.addEventListener('click', function (e) {
+  var t = e.target;
+  if (t.closest('#cpScan')) { escanearCompra(); return; }
+  if (t.closest('#camListo') || t.closest('#camX')) { cerrarOv(); return; }
+  var b = t.closest('[data-ovasig]');
+  if (b) {
+    var cod = b.getAttribute('data-ovasig'), p = producto(val('ovProd').trim());
+    if (!p) { $('ovErr').innerHTML = '<div class="err">Elige un producto de la lista.</div>'; return; }
+    var otro = productoPorBarras(cod);
+    if (otro && otro.nombre !== p.nombre) { $('ovErr').innerHTML = '<div class="err">Ese código ya es de ' + esc(otro.nombre) + '.</div>'; return; }
+    b.disabled = true; b.textContent = 'Guardando…';
+    run('guardarProducto', [{ codigo: p.codigo, barras: cod }], function (d) {
+      var guardado = F; recibir(d); F = guardado;
+      var q = D.productos.filter(function (x) { return x.codigo === p.codigo; })[0] || p;
+      var n = sumarCompra(q);
+      if ($('camMsg')) $('camMsg').innerHTML = '<b style="color:var(--grn)">Código guardado. +1 ' + esc(q.nombre) + '</b> · llevas ' + n + ' (' + esc(unidadDe(q)) + ')';
+      CAM.ultimo = cod; CAM.cuando = Date.now();
+    }, function (err) { b.disabled = false; b.textContent = 'Guardar código y sumar a la compra'; $('ovErr').innerHTML = '<div class="err">No se guardó: ' + esc(msgErr(err)) + '</div>'; });
+  }
+});
+/* Lector Bluetooth/USB en compras: si en "Producto" queda un código de barras, se cambia por el nombre. */
+document.addEventListener('change', function (e) {
+  var t = e.target;
+  if (!t.matches || !t.matches('.line [data-l="producto"]') || !F || F.tipo !== 'compra') return;
+  var p = productoPorBarras(String(t.value).trim()); if (!p) return;
+  var i = Number(t.closest('.line').getAttribute('data-i'));
+  var j = F.lineas.map(function (l) { return l.producto; }).indexOf(p.nombre);
+  if (j >= 0 && j !== i) { F.lineas.splice(i, 1); F.lineas[j > i ? j - 1 : j].cantidad = (Number(F.lineas[j > i ? j - 1 : j].cantidad) || 0) + 1; }
+  else { F.lineas[i].producto = p.nombre; F.lineas[i].cantidad = (Number(F.lineas[i].cantidad) || 0) + 1; }
+  if (!F.lineas.length) F.lineas.push({});
+  pintarLineas();
+});
 
 /* ================= Tickets abiertos ================= */
 function nombreCliente(cod) { var c = D.clientes.filter(function (x) { return x.codigo === cod; })[0]; return c ? c.nombre : ''; }
