@@ -590,7 +590,7 @@ function formCliente(cod) {
   h += campo('clTel', 'Teléfono (WhatsApp)', entrada('clTel', 'inputmode="tel" autocomplete="off" placeholder="300 123 4567" value="' + esc(c ? c.telefono : '') + '"'));
   h += campo('clDoc', 'Documento (opcional)', entrada('clDoc', 'inputmode="numeric" autocomplete="off" value="' + esc(c ? c.documento : '') + '"'));
   if (admin()) h += '<div class="two">' + campo('clCupo', 'Cupo de crédito', dinero('clCupo', c ? c.cupo : 20000)) + campo('clPlazo', 'Plazo (días)', entrada('clPlazo', 'inputmode="numeric" value="' + (c ? c.plazo : 15) + '"')) + '</div>';
-  else h += '<p class="note">El cupo y el plazo del fiado los define el administrador.</p>';
+  else h += '<p class="note">El cupo y el plazo del crédito los define el administrador.</p>';
   h += campo('clNotas', 'Notas (opcional)', entrada('clNotas', 'autocomplete="off" value="' + esc(c ? c.notas : '') + '"'));
   h += pie(c ? 'Guardar cambios' : 'Crear cliente');
   abrirPanel(h);
@@ -1251,10 +1251,10 @@ function formCobro() {
   var h = cabecera(TICKET ? 'Ticket ' + TICKET.nombre : 'Cobrar', TICKET ? 'Cobra al final o guarda lo que agregaste' : '');
   h += '<div class="box" id="cbLineas"></div>';
   h += '<div class="fld"><span class="lb">Medio de pago</span><div class="chips wrap" id="cbMedio" role="group">' +
-    D.medios.concat(['Crédito cliente']).map(function (m) { return '<button type="button" class="chip" data-pick="cbMedio" data-val="' + esc(m) + '" aria-pressed="' + (m === 'Efectivo') + '">' + (m === 'Crédito cliente' ? 'Fiado' : esc(m)) + '</button>'; }).join('') + '</div></div>';
+    D.medios.concat(['Crédito cliente']).map(function (m) { return '<button type="button" class="chip" data-pick="cbMedio" data-val="' + esc(m) + '" aria-pressed="' + (m === 'Efectivo') + '">' + (m === 'Crédito cliente' ? 'Crédito' : esc(m)) + '</button>'; }).join('') + '</div></div>';
   h += '<div class="fld"><button type="button" class="mini" id="cbDiv" aria-pressed="false">Dividir el pago en dos medios</button></div>';
   h += '<div id="cbDivBox" style="display:none"><div class="fld"><span class="lb">Segundo medio</span><div class="chips wrap" id="cbMedio2" role="group">' +
-    D.medios.concat(['Crédito cliente']).map(function (m) { return '<button type="button" class="chip" data-pick="cbMedio2" data-val="' + esc(m) + '" aria-pressed="false">' + (m === 'Crédito cliente' ? 'Fiado' : esc(m)) + '</button>'; }).join('') + '</div></div>' +
+    D.medios.concat(['Crédito cliente']).map(function (m) { return '<button type="button" class="chip" data-pick="cbMedio2" data-val="' + esc(m) + '" aria-pressed="false">' + (m === 'Crédito cliente' ? 'Crédito' : esc(m)) + '</button>'; }).join('') + '</div></div>' +
     campo('cbDivA', 'Paga con <span id="cbDivM1">el primer medio</span>', dinero('cbDivA', 0)) + '<p class="note" id="cbDivNota"></p></div>';
   h += '<div id="cbEfe">' + campo('cbRec', 'Efectivo recibido', dinero('cbRec', 0, true)) + '<div class="quick" id="cbQuick"></div></div>';
   h += campo('cbCli', 'Cliente <span id="cbCliOpc">(opcional)</span>', entrada('cbCli', 'list="dlCli" autocomplete="off" placeholder="Escribe el nombre"'));
@@ -1295,7 +1295,7 @@ function pagosCobro() {
   var a = Math.min(soloNum(val('cbDivA')), t);
   return [{ medio: F.medio, valor: a }, { medio: F.medio2 || '', valor: t - a }];
 }
-function nomMedio(m) { return m === 'Crédito cliente' ? 'Fiado' : m; }
+function nomMedio(m) { return m === 'Crédito cliente' ? 'Crédito' : m; }
 function previaCobro() {
   if (!F || F.tipo !== 'cobro') return;
   var t = totalCobro(), pg = pagosCobro(), h = '<div class="row" style="font-size:18px"><span>Total</span><strong class="big">' + pesos(t) + '</strong></div>';
@@ -1741,7 +1741,7 @@ function formDevolucion(r) {
   var p0 = pagosRecibo(r)[0].medio;
   abrirPanel(cabecera('Devolver productos', 'Recibo ' + r.numero + ' · ' + r.fecha) + '<div class="box" id="dvLineas"></div>' +
     campo('dvMot', 'Motivo', entrada('dvMot', 'maxlength="120" autocomplete="off" placeholder="Ej.: salió mala, se equivocó de producto"')) +
-    '<p class="note">' + (p0 === 'Crédito cliente' ? 'Se descuenta del fiado del cliente.' : 'Se devuelve por ' + esc(nomMedio(p0)) + '. El inventario vuelve solo.') + '</p>' +
+    '<p class="note">' + (p0 === 'Crédito cliente' ? 'Se descuenta del crédito del cliente.' : 'Se devuelve por ' + esc(nomMedio(p0)) + '. El inventario vuelve solo.') + '</p>' +
     '<div id="dvRes"></div>' + pie('Devolver'));
   pintarDevolucion();
 }
