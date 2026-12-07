@@ -1,7 +1,7 @@
 {
   "id": "/pedidos/",
-  "name": "Bebliccom · Pedidos",
-  "short_name": "Bebliccom",
+  "name": "Bebliccom - Pedidos",
+  "short_name": "Bebliccom - Pedidos",
   "description": "Pide bebidas, licores y pasabocas a domicilio en Apartadó",
   "lang": "es-CO",
   "start_url": "./",
