@@ -295,7 +295,8 @@ var RPC = {
   guardarCliente: ['guardar_cliente', ['c']], registrarCredito: ['registrar_credito', ['c']], registrarAbono: ['registrar_abono', ['a']],
   registrarCompra: ['registrar_compra', ['c']], registrarAjuste: ['registrar_ajuste', ['a']], registrarConteo: ['registrar_conteo', ['c']],
   registrarGasto: ['registrar_gasto', ['g']], datosCaja: ['datos_caja', ['p_fecha']], registrarCaja: ['registrar_caja', ['c']],
-  reporteVentas: ['reporte_ventas', ['p_desde', 'p_hasta']], guardarProducto: ['guardar_producto', ['p']]
+  reporteVentas: ['reporte_ventas', ['p_desde', 'p_hasta']], guardarProducto: ['guardar_producto', ['p']],
+  pucLista: ['puc_lista', []], registrarAsiento: ['registrar_asiento', ['a']], crearApertura: ['crear_apertura', ['a']]
 };
 /* Llama al servidor. Si la sesión venció, vuelve a pedir el PIN. Sin internet, el error dice "sin conexión". */
 function run(fn, args, ok, fail) {
@@ -474,6 +475,7 @@ function pintarRegistrar() {
     ['caja', 'Cierre de caja', 'Cuadrar el efectivo', '<rect x="2" y="7" width="20" height="13" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M12 12v3"/>'],
     ['conteo', 'Conteo físico', 'Contar el inventario', '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'],
     ['producto', 'Producto nuevo', 'Precio, costo y página web', '<path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"/><path d="M12 22V12M3.3 7L12 12l8.7-5"/>'],
+    ['asiento', 'Asiento contable', 'Apertura, aportes, correcciones', '<path d="M4 4h16v16H4z"/><path d="M4 9h16M12 9v11"/>'],
     ['cliente', 'Cliente nuevo', 'Con teléfono y cupo', '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/>']
   ];
   var deVendedor = { venta: 1, abono: 1, caja: 1, cliente: 1 };
@@ -492,6 +494,7 @@ function ir(accion, arg) {
   if (accion === 'conteo') return formConteo();
   if (accion === 'cliente') return formCliente(arg);
   if (accion === 'producto') return formProducto('');
+  if (accion === 'asiento') return formAsiento('manual');
 }
 
 /* ---------- Abono ---------- */
@@ -988,7 +991,7 @@ document.addEventListener('click', function (e) {
   if (t.id === 'crNuevo') { F.nuevo = !F.nuevo; $('crNuevoBox').style.display = F.nuevo ? 'block' : 'none'; $('crCliBox').style.display = F.nuevo ? 'none' : 'block'; t.textContent = F.nuevo ? 'Elegir un cliente existente' : '+ Es un cliente nuevo'; previaCredito(); if (F.nuevo) $('crNom').focus(); return; }
   if (t.id === 'abTodo' && F) { $('abValor').value = pesos(objetivoAbono().reduce(function (s, c) { return s + c.saldo; }, 0)); previaAbono(); return; }
   if (t.id === 'fOk' && F && !t.disabled) {
-    ({ abono: guardarAbono, credito: guardarCredito, cliente: guardarCliente, compra: guardarCompra, ajuste: guardarAjuste, gasto: guardarGasto, caja: guardarCaja, conteo: guardarConteo, prod: guardarProducto, cobro: cobrar, ticket: guardarTicketForm, tkcancel: cancelarTicketForm, devol: guardarDevolucion, asigcod: guardarAsigCodigo })[F.tipo](t);
+    ({ abono: guardarAbono, credito: guardarCredito, cliente: guardarCliente, compra: guardarCompra, ajuste: guardarAjuste, gasto: guardarGasto, caja: guardarCaja, conteo: guardarConteo, prod: guardarProducto, asiento: guardarAsiento, cobro: cobrar, ticket: guardarTicketForm, tkcancel: cancelarTicketForm, devol: guardarDevolucion, asigcod: guardarAsigCodigo })[F.tipo](t);
     return;
   }
   if ((b = t.closest('[data-cli]'))) { abrirCliente(b.getAttribute('data-cli')); return; }
@@ -1628,6 +1631,71 @@ document.addEventListener('click', function (e) {
   if (t.id === 'pdWeb') { $('pdWebF').style.display = t.checked ? 'block' : 'none'; if (t.checked && !val('pdNW').trim()) { var n = val('pdNom').trim().toLowerCase(); $('pdNW').value = n.charAt(0).toUpperCase() + n.slice(1); } return; }
 });
 document.addEventListener('input', function (e) { if (e.target.id === 'pdCos' || e.target.id === 'pdPre') setTimeout(sugerencia, 0); });
+
+/* ================= Asientos contables (administrador) ================= */
+var PUC = null;
+function formAsiento(modo) {
+  if (!PUC) {
+    abrirPanel(cabecera('Asiento contable', 'Cargando cuentas…'));
+    run('pucLista', [], function (r) { PUC = r; formAsiento(modo); }, function (e) { $('panel').innerHTML = cabecera('Asiento contable') + '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+    return;
+  }
+  F = { tipo: 'asiento', modo: modo, lineas: modo === 'manual' ? [{}, {}] : [] };
+  var h = cabecera('Asiento contable', 'Llega solo al libro contable en la copia de la noche.');
+  h += '<div class="chips" role="group" style="margin-bottom:12px"><button type="button" class="chip" data-asmodo="manual" aria-pressed="' + (modo === 'manual') + '">Asiento manual</button><button type="button" class="chip" data-asmodo="apertura" aria-pressed="' + (modo === 'apertura') + '">Apertura</button></div>';
+  if (modo === 'apertura') {
+    var ap = PUC.apertura;
+    h += ap ? '<div class="warn">Ya hay una apertura del ' + esc(ap.fecha) + ' por ' + pesos(ap.total) + '. Si la vuelves a hacer, se reemplaza.</div>' : '';
+    h += '<p class="note">Se hace <b>una sola vez</b>, el día que arranca la contabilidad, justo después del conteo físico. El inventario y los créditos los calcula la app:</p>';
+    h += '<div class="two"><div class="kpi"><span class="note">Inventario al costo</span><b>' + pesos(PUC.inventario) + '</b></div><div class="kpi"><span class="note">Créditos por cobrar</span><b>' + pesos(PUC.clientes) + '</b></div></div>';
+    h += campo('asFec', 'Fecha de apertura', fecha('asFec', (D && D.hoy) || hoyISO()));
+    h += '<div class="two">' + campo('asCaja', 'Efectivo en caja', dinero('asCaja', 0)) + campo('asBanco', 'Saldo en Nequi Negocios', dinero('asBanco', 0)) + '</div>';
+    h += pie(ap ? 'Reemplazar apertura' : 'Crear apertura');
+  } else {
+    h += '<div class="two">' + campo('asFec', 'Fecha', fecha('asFec')) + campo('asDet', 'Detalle', entrada('asDet', 'autocomplete="off" placeholder="Ej: Aporte del dueño a Nequi"')) + '</div>';
+    h += '<p class="note">Ejemplos: el dueño mete plata al negocio (débito 1110 Bancos, crédito 3130 Capital) o paga un gasto con plata propia (débito al gasto, crédito 3130).</p>';
+    h += '<div id="asLin"></div><button type="button" class="btn sec2 full" id="asMas" style="margin:6px 0 10px">+ Línea</button><div id="asTot" class="note"></div>';
+    if (PUC.recientes.length) h += '<div class="sec">Últimos asientos manuales</div>' + PUC.recientes.map(function (r) { return '<p class="note"><b>' + esc(r.comprobante) + '</b> · ' + esc(r.fecha) + ' · ' + esc(r.detalle) + ' · ' + pesos(r.valor) + '</p>'; }).join('');
+    h += pie('Guardar asiento');
+  }
+  abrirPanel(h);
+  if (modo === 'manual') pintarAsiento();
+}
+function pintarAsiento() {
+  var ops = PUC.puc.map(function (c) { return { v: c.cuenta, t: c.cuenta + ' · ' + c.nombre }; });
+  $('asLin').innerHTML = F.lineas.map(function (l, i) {
+    return '<div class="line" data-i="' + i + '"><select class="in" data-as="cuenta" aria-label="Cuenta">' + opciones(ops, l.cuenta || '', 'Elige la cuenta') + '</select>' +
+      '<div class="two" style="margin-top:6px"><input class="in sm" data-as="debito" data-money inputmode="numeric" placeholder="Débito" value="' + (l.debito ? pesos(l.debito) : '') + '">' +
+      '<input class="in sm" data-as="credito" data-money inputmode="numeric" placeholder="Crédito" value="' + (l.credito ? pesos(l.credito) : '') + '"></div>' +
+      (F.lineas.length > 2 ? '<button type="button" class="mini" data-asdel="' + i + '">Quitar</button>' : '') + '</div>';
+  }).join('');
+  totAsiento();
+}
+function totAsiento() {
+  var d = 0, c = 0; F.lineas.forEach(function (l) { d += Number(l.debito) || 0; c += Number(l.credito) || 0; });
+  $('asTot').innerHTML = 'Débitos <b>' + pesos(d) + '</b> · Créditos <b>' + pesos(c) + '</b> · ' + (d && d === c ? '<b style="color:var(--grn)">Cuadra</b>' : '<b style="color:var(--red)">Diferencia ' + pesos(Math.abs(d - c)) + '</b>');
+}
+function guardarAsiento(btn) {
+  if (F.modo === 'apertura') return enviar('crearApertura', { fecha: val('asFec'), caja: soloNum(val('asCaja')), banco: soloNum(val('asBanco')) }, btn, function () { PUC = null; cerrarSheet(true); });
+  var d = 0, c = 0; F.lineas.forEach(function (l) { d += Number(l.debito) || 0; c += Number(l.credito) || 0; });
+  if (!val('asDet').trim()) { $('fErr').innerHTML = '<div class="err">Escribe el detalle.</div>'; return; }
+  if (!d || d !== c) { $('fErr').innerHTML = '<div class="err">El asiento no cuadra: los débitos deben ser iguales a los créditos.</div>'; return; }
+  enviar('registrarAsiento', { fecha: val('asFec'), detalle: val('asDet').trim(), lineas: F.lineas }, btn, function () { PUC = null; cerrarSheet(true); });
+}
+document.addEventListener('click', function (e) {
+  var t = e.target, b;
+  if ((b = t.closest('[data-asmodo]'))) { formAsiento(b.getAttribute('data-asmodo')); return; }
+  if (t.id === 'asMas') { F.lineas.push({}); pintarAsiento(); return; }
+  if ((b = t.closest('[data-asdel]'))) { F.lineas.splice(Number(b.getAttribute('data-asdel')), 1); pintarAsiento(); return; }
+});
+document.addEventListener('input', function (e) {
+  var t = e.target; if (!F || F.tipo !== 'asiento' || !t.hasAttribute || !t.hasAttribute('data-as')) return;
+  var i = Number(t.closest('.line').getAttribute('data-i')), k = t.getAttribute('data-as');
+  F.lineas[i][k] = k === 'cuenta' ? t.value : soloNum(t.value);
+  if (k !== 'cuenta' && F.lineas[i][k]) { var otro = k === 'debito' ? 'credito' : 'debito'; F.lineas[i][otro] = 0; t.closest('.line').querySelector('[data-as="' + otro + '"]').value = ''; }
+  totAsiento();
+});
+document.addEventListener('change', function (e) { var t = e.target; if (F && F.tipo === 'asiento' && t.getAttribute && t.getAttribute('data-as') === 'cuenta') { F.lineas[Number(t.closest('.line').getAttribute('data-i'))].cuenta = t.value; } });
 
 /* ================= Tickets abiertos ================= */
 function nombreCliente(cod) { var c = D.clientes.filter(function (x) { return x.codigo === cod; })[0]; return c ? c.nombre : ''; }
