@@ -1949,10 +1949,17 @@ function htmlRecibo(r) {
     (pagosRecibo(r).some(function (p) { return p.medio === 'Efectivo'; }) && r.cambio > 0 ? '<div class="ln"><span>Cambio</span><span>' + pesos(r.cambio) + '</span></div>' : '') +
     ((r.devoluciones || []).length ? '<hr><div><b>Devoluciones</b></div>' + r.devoluciones.map(function (d) { return '<div class="ln"><span>' + d.cant + ' × ' + esc(d.nombre) + '</span><span>−' + pesos(d.valor) + '</span></div>' + (d.motivo ? '<small class="g">' + esc(d.fecha) + ' ' + esc(d.hora) + ' · ' + esc(d.motivo) + '</small>' : ''); }).join('') +
       '<div class="ln"><b>Total pagado</b><b>' + pesos(r.total - r.devuelto) + '</b></div>' : '') + '<hr>' +
-    (c.mensaje ? '<div class="c g">' + esc(c.mensaje) + '</div>' : '') +
+    (c.mensaje ? '<div class="c g">' + mensajeRecibo(c.mensaje) + '</div>' : '') +
     (r.licor ? '<div class="c g" style="font-size:12px;margin-top:6px">El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad.</div>' : '') +
     '<div class="ln g" style="margin-top:10px"><span>' + esc(r.fecha) + ' ' + esc(r.hora) + '</span><span>' + (r.numero ? 'Nº ' + esc(r.numero) : '') + '</span></div></div>';
   return h;
+}
+/* El mensaje del recibo admite varias líneas; antes de la dirección de la página de pedidos va su QR. */
+function mensajeRecibo(m) {
+  return String(m).split(/\r?\n/).map(function (l) {
+    l = l.trim(); if (!l) return '';
+    return (/bebliccom\.github\.io\/pedidos/i.test(l) ? '<img src="qr-pedidos.png" alt="QR de la página de pedidos" width="128" height="128" style="display:block;margin:8px auto 2px">' : '') + '<div>' + esc(l) + '</div>';
+  }).join('');
 }
 function pagosRecibo(r) { return r.pagos && r.pagos.length ? r.pagos : [{ medio: r.medio, valor: r.total }]; }
 function textoRecibo(r) {
