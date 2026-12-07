@@ -475,10 +475,11 @@ function pintarRegistrar() {
     ['caja', 'Cierre de caja', 'Cuadrar el efectivo', '<rect x="2" y="7" width="20" height="13" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M12 12v3"/>'],
     ['conteo', 'Conteo físico', 'Contar el inventario', '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'],
     ['producto', 'Producto nuevo', 'Precio, costo y página web', '<path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"/><path d="M12 22V12M3.3 7L12 12l8.7-5"/>'],
+    ['pedido', 'Pegar pedido de WhatsApp', 'Lo vuelve ticket para cobrar', '<path d="M21 11.5a8.4 8.4 0 0 1-12.6 7.3L3 21l2.3-5.2A8.4 8.4 0 1 1 21 11.5z"/><path d="M9 10h6M9 13h4"/>'],
     ['asiento', 'Asiento contable', 'Apertura, aportes, correcciones', '<path d="M4 4h16v16H4z"/><path d="M4 9h16M12 9v11"/>'],
     ['cliente', 'Cliente nuevo', 'Con teléfono y cupo', '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/>']
   ];
-  var deVendedor = { venta: 1, abono: 1, caja: 1, cliente: 1 };
+  var deVendedor = { venta: 1, abono: 1, caja: 1, cliente: 1, pedido: 1 };
   if (!admin()) acc = acc.filter(function (a) { return deVendedor[a[0]]; });
   $('gReg').innerHTML = acc.map(function (a) { return '<button class="act" data-go="' + a[0] + '"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + a[3] + '</svg><div><b>' + a[1] + '</b><br><span>' + a[2] + '</span></div>' + (a[4] ? '<span class="dot">' + a[4] + '</span>' : '') + '</button>'; }).join('');
 }
@@ -495,6 +496,7 @@ function ir(accion, arg) {
   if (accion === 'cliente') return formCliente(arg);
   if (accion === 'producto') return formProducto('');
   if (accion === 'asiento') return formAsiento('manual');
+  if (accion === 'pedido') return formPedidoWA();
 }
 
 /* ---------- Abono ---------- */
@@ -991,7 +993,7 @@ document.addEventListener('click', function (e) {
   if (t.id === 'crNuevo') { F.nuevo = !F.nuevo; $('crNuevoBox').style.display = F.nuevo ? 'block' : 'none'; $('crCliBox').style.display = F.nuevo ? 'none' : 'block'; t.textContent = F.nuevo ? 'Elegir un cliente existente' : '+ Es un cliente nuevo'; previaCredito(); if (F.nuevo) $('crNom').focus(); return; }
   if (t.id === 'abTodo' && F) { $('abValor').value = pesos(objetivoAbono().reduce(function (s, c) { return s + c.saldo; }, 0)); previaAbono(); return; }
   if (t.id === 'fOk' && F && !t.disabled) {
-    ({ abono: guardarAbono, credito: guardarCredito, cliente: guardarCliente, compra: guardarCompra, ajuste: guardarAjuste, gasto: guardarGasto, caja: guardarCaja, conteo: guardarConteo, prod: guardarProducto, asiento: guardarAsiento, cobro: cobrar, ticket: guardarTicketForm, tkcancel: cancelarTicketForm, devol: guardarDevolucion, asigcod: guardarAsigCodigo })[F.tipo](t);
+    ({ abono: guardarAbono, credito: guardarCredito, cliente: guardarCliente, compra: guardarCompra, ajuste: guardarAjuste, gasto: guardarGasto, caja: guardarCaja, conteo: guardarConteo, prod: guardarProducto, asiento: guardarAsiento, pedidowa: guardarPedidoWA, cobro: cobrar, ticket: guardarTicketForm, tkcancel: cancelarTicketForm, devol: guardarDevolucion, asigcod: guardarAsigCodigo })[F.tipo](t);
     return;
   }
   if ((b = t.closest('[data-cli]'))) { abrirCliente(b.getAttribute('data-cli')); return; }
@@ -1631,6 +1633,68 @@ document.addEventListener('click', function (e) {
   if (t.id === 'pdWeb') { $('pdWebF').style.display = t.checked ? 'block' : 'none'; if (t.checked && !val('pdNW').trim()) { var n = val('pdNom').trim().toLowerCase(); $('pdNW').value = n.charAt(0).toUpperCase() + n.slice(1); } return; }
 });
 document.addEventListener('input', function (e) { if (e.target.id === 'pdCos' || e.target.id === 'pdPre') setTimeout(sugerencia, 0); });
+
+/* ================= Pedido de WhatsApp → ticket ================= */
+// El mensaje de la página de pedidos trae "Código del pedido: LIC-010*2E BEB-003*1" (E = sin envase: se cobra el envase).
+function leerPedidoWA(txt) {
+  var r = { lineas: {}, items: [], avisos: [], nombre: '', total: 0, totalMsg: 0, ok: false };
+  var m = String(txt || '').match(/C[oó]digo del pedido:\s*([^\n\r]+)/i);
+  if (!m) { if (String(txt || '').trim()) r.avisos.push('No encuentro la línea "Código del pedido". Copia el mensaje completo que llegó de la página.'); return r; }
+  var n = String(txt).match(/Nombre:\s*([^\n\r]*)/i); r.nombre = n ? n[1].trim() : '';
+  var st = String(txt).match(/Subtotal:\s*([^\n\r]*)/i); r.totalMsg = st ? soloNum(st[1]) : 0;
+  var tokens = m[1].match(/[A-Za-z]{3}-\d{2,}\*\d+E?/g) || [];
+  tokens.forEach(function (t) {
+    var q = t.match(/^([A-Za-z]{3}-\d+)\*(\d+)(E?)$/), cod = q[1].toUpperCase(), cant = Number(q[2]), env = q[3] === 'E', p = prodCod(cod);
+    if (!p) { r.avisos.push('El código ' + cod + ' no existe en la app.'); return; }
+    if (!p.activo) r.avisos.push(p.nombre + ' está inactivo.');
+    r.lineas[cod] = (r.lineas[cod] || 0) + cant; r.total += p.precio * cant;
+    r.items.push({ nombre: p.nombre, cant: cant, valor: p.precio * cant });
+    if (env) {
+      var e = prodCod(p.envase);
+      if (!e) { r.avisos.push(p.nombre + ' no tiene envase configurado; revisa el cobro del envase.'); return; }
+      r.lineas[e.codigo] = (r.lineas[e.codigo] || 0) + cant; r.total += e.precio * cant;
+      r.items.push({ nombre: e.nombre, cant: cant, valor: e.precio * cant });
+    }
+  });
+  Object.keys(r.lineas).forEach(function (c) { var p = prodCod(c); if (p && disponible(c) < r.lineas[c]) r.avisos.push('De ' + p.nombre + ' piden ' + r.lineas[c] + ' y hay ' + Math.max(disponible(c), 0) + '.'); });
+  if (r.totalMsg && r.totalMsg !== r.total) r.avisos.push('El cliente vio ' + pesos(r.totalMsg) + ' y con los precios de hoy son ' + pesos(r.total) + '. Confírmale el total.');
+  r.ok = r.items.length > 0;
+  return r;
+}
+function formPedidoWA() {
+  F = { tipo: 'pedidowa', ped: null };
+  var h = cabecera('Pegar pedido de WhatsApp', 'Copia el mensaje que llegó de la página de pedidos y pégalo aquí.');
+  h += campo('pwTxt', 'Mensaje del cliente', '<textarea class="in" id="pwTxt" rows="6" placeholder="Hola Bebliccom, quiero hacer este pedido:…" style="min-height:130px;font-size:14px"></textarea>');
+  h += '<div id="pwPrev"></div>';
+  h += campo('pwNom', 'Nombre del ticket', entrada('pwNom', 'autocomplete="off" maxlength="40" placeholder="WhatsApp · Nombre"'));
+  h += pie('Crear ticket');
+  abrirPanel(h);
+  setTimeout(function () { if ($('pwTxt')) $('pwTxt').focus(); }, 100);
+}
+function previaPedidoWA() {
+  var r = leerPedidoWA(val('pwTxt')); F.ped = r;
+  if (r.nombre && !F.nomTocado) $('pwNom').value = ('WhatsApp · ' + r.nombre).slice(0, 40);
+  $('pwPrev').innerHTML = (r.items.length ? '<div class="box">' + r.items.map(function (i) { return '<p style="display:flex;justify-content:space-between;gap:8px;margin:8px 0"><span>' + i.cant + ' × ' + esc(i.nombre) + '</span><b>' + pesos(i.valor) + '</b></p>'; }).join('') +
+    '<p style="display:flex;justify-content:space-between;border-top:1px solid var(--l);padding-top:8px"><span>Total con precios de hoy</span><b>' + pesos(r.total) + '</b></p></div>' : '') +
+    r.avisos.map(function (a) { return '<div class="warn">' + esc(a) + '</div>'; }).join('');
+}
+function guardarPedidoWA(btn) {
+  var r = F.ped || leerPedidoWA(val('pwTxt')), nom = val('pwNom').trim();
+  if (!r.ok) { $('fErr').innerHTML = '<div class="err">Pega el mensaje completo del pedido (debe traer la línea "Código del pedido").</div>'; return; }
+  if (!nom) { $('fErr').innerHTML = '<div class="err">Ponle un nombre al ticket.</div>'; return; }
+  if (!navigator.onLine) { $('fErr').innerHTML = '<div class="err">Sin internet. Los tickets necesitan conexión.</div>'; return; }
+  var txt = btn.textContent; btn.disabled = true; btn.textContent = 'Guardando…'; F.guardando = true;
+  run('guardarTicket', [{ id: '', version: 0, nombre: nom, cliente: '', lineas: Object.keys(r.lineas).map(function (c) { return { codigo: c, cantidad: r.lineas[c] }; }) }], function (res) {
+    D.tickets = res; F.guardando = false; cerrarSheet(true); pintarVender();
+    toast('Ticket "' + nom + '" creado: ' + pesos(r.total) + '. Cóbralo desde Tickets abiertos cuando pague.');
+    listaTickets();
+  }, function (e) { F.guardando = false; btn.disabled = false; btn.textContent = txt; $('fErr').innerHTML = '<div class="err" role="alert">No se guardó: ' + esc(msgErr(e)) + '</div>'; });
+}
+document.addEventListener('input', function (e) {
+  if (!F || F.tipo !== 'pedidowa') return;
+  if (e.target.id === 'pwTxt') previaPedidoWA();
+  if (e.target.id === 'pwNom') F.nomTocado = true;
+});
 
 /* ================= Asientos contables (administrador) ================= */
 var PUC = null;
