@@ -1961,6 +1961,60 @@ function mensajeRecibo(m) {
     return (/bebliccom\.github\.io\/pedidos/i.test(l) ? '<img src="qr-pedidos.png" alt="QR de la página de pedidos" width="128" height="128" style="display:block;margin:8px auto 2px">' : '') + '<div>' + esc(l) + '</div>';
   }).join('');
 }
+/* ---------- El recibo como imagen PNG, igual al de la pantalla ---------- */
+var RC_IMG = null;
+function cargarImg(src) { return new Promise(function (ok) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = src; }); }
+function dibujarRecibo(x, r, logo, qr) {
+  var c = r.cfg || D.cfg || { empresa: 'Bebliccom' }, W = 560, P = 36, y = 36, AN = W - 2 * P;
+  var F = function (peso, tam, fam) { x.font = peso + ' ' + tam + 'px ' + (fam || 'Inter, Arial, sans-serif'); };
+  var lineas = function (t, max) { var pal = String(t).split(' '), out = [], cur = ''; pal.forEach(function (w) { var p = cur ? cur + ' ' + w : w; if (x.measureText(p).width > max && cur) { out.push(cur); cur = w; } else cur = p; }); if (cur) out.push(cur); return out; };
+  var centro = function (t, peso, tam, col, alto, fam) { F(peso, tam, fam); x.fillStyle = col; x.textAlign = 'center'; lineas(t, AN).forEach(function (l) { x.fillText(l, W / 2, y + tam); y += alto || tam + 6; }); };
+  var fila = function (a, b, peso, tam, col) { F(peso, tam); x.fillStyle = col || '#2B2B2B'; var ls = lineas(a, AN - x.measureText(b).width - 16); x.textAlign = 'left'; ls.forEach(function (l, i) { x.fillText(l, P, y + tam); if (i === 0) { x.textAlign = 'right'; x.fillText(b, W - P, y + tam); x.textAlign = 'left'; } y += tam + 7; }); };
+  var raya = function () { y += 8; x.strokeStyle = '#B9B0A0'; x.setLineDash([5, 5]); x.lineWidth = 1.5; x.beginPath(); x.moveTo(P, y); x.lineTo(W - P, y); x.stroke(); x.setLineDash([]); y += 14; };
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, 4000);
+  if (logo) { x.drawImage(logo, (W - 81) / 2, y, 81, 60); y += 66; }
+  centro((c.empresa || 'Bebliccom').toLowerCase(), '800', 32, '#2B2B2B', 40, 'Poppins, Arial, sans-serif');
+  [c.nit ? 'NIT ' + c.nit : '', c.direccion, c.eslogan, c.telefono, c.correo].forEach(function (t) { if (t) centro(t, '400', 17, '#5A5A5A', 23); });
+  raya();
+  centro(pesos(r.total), '800', 44, '#2B2B2B', 50, 'Poppins, Arial, sans-serif'); centro('Total', '400', 17, '#5A5A5A', 22);
+  raya();
+  fila('Empleado: ' + r.vendedor, '', '400', 18); if (r.cliente) fila('Cliente: ' + r.cliente, '', '400', 18);
+  raya();
+  r.lineas.forEach(function (l) { fila(l.nombre, pesos(l.total), '500', 18); F('400', 15); x.fillStyle = '#6B6355'; x.textAlign = 'left'; x.fillText(l.cant + ' × ' + pesos(l.precio) + (l.devuelto ? ' · devuelto ' + l.devuelto : ''), P, y + 15); y += 24; });
+  raya();
+  if (r.descuento) fila('Descuento', '−' + pesos(r.descuento), '400', 18);
+  fila('Total', pesos(r.total), '700', 19);
+  pagosRecibo(r).forEach(function (p) { fila(nomMedio(p.medio), pesos(p.medio === 'Efectivo' && r.recibido > p.valor ? r.recibido : p.valor), '400', 18); });
+  if (pagosRecibo(r).some(function (p) { return p.medio === 'Efectivo'; }) && r.cambio > 0) fila('Cambio', pesos(r.cambio), '400', 18);
+  if ((r.devoluciones || []).length) { raya(); fila('Devoluciones', '', '700', 18); r.devoluciones.forEach(function (d) { fila(d.cant + ' × ' + d.nombre, '−' + pesos(d.valor), '400', 17); }); fila('Total pagado', pesos(r.total - r.devuelto), '700', 19); }
+  raya();
+  if (c.mensaje) String(c.mensaje).split(/\r?\n/).forEach(function (l) { l = l.trim(); if (!l) return; if (qr && /bebliccom\.github\.io\/pedidos/i.test(l)) { y += 4; x.drawImage(qr, (W - 170) / 2, y, 170, 170); y += 176; } centro(l, '400', 17, '#5A5A5A', 23); });
+  if (r.licor) { y += 6; centro('El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad.', '400', 14, '#6B6355', 19); }
+  y += 12; F('400', 16); x.fillStyle = '#6B6355'; x.textAlign = 'left'; x.fillText(r.fecha + ' ' + r.hora, P, y + 16); x.textAlign = 'right'; if (r.numero) x.fillText('Nº ' + r.numero, W - P, y + 16); y += 24;
+  if (r.anulado) { x.save(); x.translate(W / 2, 330); x.rotate(-0.35); F('800', 64, 'Poppins, Arial, sans-serif'); x.fillStyle = 'rgba(192,57,43,.35)'; x.textAlign = 'center'; x.fillText('ANULADO', 0, 0); x.restore(); }
+  return y + 30;
+}
+function prepararImagenRecibo(r) {
+  RC_IMG = null;
+  var fuentes = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 32px Poppins'), document.fonts.load('400 17px Inter'), document.fonts.load('700 19px Inter')]).catch(function () {}) : Promise.resolve();
+  Promise.all([cargarImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LOGO_RC.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))), cargarImg('qr-pedidos.png'), fuentes]).then(function (v) {
+    if (RC !== r) return;
+    var m = document.createElement('canvas').getContext('2d'); m.canvas.width = 560; m.canvas.height = 4000;
+    var alto = dibujarRecibo(m, r, v[0], v[1]), k = 2, cv = document.createElement('canvas');
+    cv.width = 560 * k; cv.height = alto * k; var x = cv.getContext('2d'); x.scale(k, k); dibujarRecibo(x, r, v[0], v[1]);
+    cv.toBlob(function (b) {
+      if (RC !== r || !b) return;
+      RC_IMG = new File([b], 'Recibo ' + (r.numero || 'Bebliccom') + '.png', { type: 'image/png' });
+      var bt = $('rcShare'); if (bt) { bt.disabled = false; bt.textContent = puedeCompartir() ? 'Compartir recibo' : 'Descargar recibo'; }
+    }, 'image/png');
+  });
+}
+function puedeCompartir() { try { return !!(RC_IMG && navigator.canShare && navigator.canShare({ files: [RC_IMG] })); } catch (e) { return false; } }
+function compartirRecibo() {
+  if (!RC_IMG) return;
+  if (puedeCompartir()) { navigator.share({ files: [RC_IMG], title: 'Recibo ' + (RC.numero || ''), text: 'Recibo ' + (RC.numero || '') + ' · Bebliccom' }).catch(function () {}); return; }
+  var a = document.createElement('a'), u = URL.createObjectURL(RC_IMG); a.href = u; a.download = RC_IMG.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+}
 function pagosRecibo(r) { return r.pagos && r.pagos.length ? r.pagos : [{ medio: r.medio, valor: r.total }]; }
 function textoRecibo(r) {
   var c = r.cfg || D.cfg || { empresa: 'Bebliccom' }, L = [];
@@ -1983,14 +2037,15 @@ function mostrarRecibo(r) {
   RC = r; F = null;
   var tel = telWa(r.telefono);
   var h = cabecera(r.numero ? 'Recibo ' + r.numero : 'Recibo', r.anulado ? 'Esta venta fue anulada.' : '') + htmlRecibo(r) +
-    '<div class="acts"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/' + tel + '?text=' + encodeURIComponent(textoRecibo(r)) + '">Enviar por WhatsApp' + (tel ? '' : ' (elegir chat)') + '</a>' +
-    (navigator.share ? '<button class="btn sec2" id="rcShare">Compartir</button>' : '') + '</div>' +
+    '<div class="acts"><button class="btn" id="rcShare" disabled>Preparando recibo…</button>' +
+    '<a class="btn sec2" target="_blank" rel="noopener" href="https://wa.me/' + tel + '?text=' + encodeURIComponent(textoRecibo(r)) + '">Enviar texto por WhatsApp' + (tel ? '' : ' (elegir chat)') + '</a></div>' +
     (admin() && r.numero && !r.anulado ? '<div id="rcAnul" class="acts">' + (r.lineas.some(function (l) { return l.cant - (l.devuelto || 0) > 0; }) ? '<button class="mini" id="rcDevolver">Devolver productos</button>' : '') + '<button class="mini red" id="rcAnular">Anular esta venta</button></div>' : '') +
     '<button class="btn sec2 full" data-close style="margin-top:12px">Listo · nueva venta</button>';
   abrirPanel(h);
+  prepararImagenRecibo(r);
 }
 document.addEventListener('click', function (e) {
-  if (e.target.id === 'rcShare' && RC) { navigator.share({ title: 'Recibo ' + (RC.numero || ''), text: textoRecibo(RC) }).catch(function () {}); }
+  if (e.target.id === 'rcShare' && RC) { compartirRecibo(); }
   if (e.target.id === 'rcAnular') {
     $('rcAnul').innerHTML = '<div class="fld"><label for="rcMot">Motivo de la anulación</label><input class="in" id="rcMot" autocomplete="off" placeholder="Ej.: se cobró dos veces"></div><button class="btn full" id="rcAnularOk" style="background:var(--red);color:#fff">Anular recibo ' + esc(RC.numero) + '</button>';
     $('rcMot').focus();
