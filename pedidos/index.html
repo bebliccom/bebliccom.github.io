@@ -64,6 +64,8 @@ label input,label select,label textarea{font-size:16px;min-height:48px;padding:1
 .seg button{min-height:48px;border-radius:12px;border:1.5px solid #CFC5AE;background:#fff;font-weight:600;cursor:pointer}
 .seg button[aria-pressed="true"]{background:#2B2B2B;color:#F7F1E3;border-color:#2B2B2B}
 .err{color:#9B2C2C;font-size:14px;margin:0;min-height:1em}
+.sellos{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.sellos i{width:24px;height:24px;border-radius:999px;border:2px solid #D4AF37;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;color:#2B2B2B}.sellos i.on{background:#D4AF37}.sellos i.p{background:#2B2B2B;color:#D4AF37;border-color:#2B2B2B}
+label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;font-size:13px;line-height:1.45}label.chk input{min-height:0;width:22px;height:22px;flex:none;margin-top:1px;accent-color:#2B2B2B}
 .small{font-size:13px;color:#5A5A5A;margin:0;line-height:1.45}
 .infov{display:none}.infov.on{display:block}
 .box{background:#fff;border:1px solid #ECE4D2;border-radius:16px;padding:16px;margin-bottom:12px}
@@ -102,7 +104,20 @@ label input,label select,label textarea{font-size:16px;min-height:48px;padding:1
 <div class="box"><h3>Dónde estamos</h3><p>Carrera 101A # 104B-01<br>Barrio Nueva Civilización · Apartadó, Antioquia</p>
 <p style="margin-top:10px"><a class="btn dark" href="https://www.google.com/maps/search/?api=1&query=Carrera+101A+%23104B-01,+Nueva+Civilizaci%C3%B3n,+Apartad%C3%B3,+Antioquia" target="_blank" rel="noopener">Cómo llegar</a></p>
 <iframe class="map" title="Ubicación de Bebliccom en el mapa" loading="lazy" data-src="https://maps.google.com/maps?q=Carrera+101A+%23104B-01,+Nueva+Civilizaci%C3%B3n,+Apartad%C3%B3,+Antioquia&z=16&output=embed" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
-<div class="box"><h3>Contacto</h3><p><a href="https://wa.me/573116054569" target="_blank" rel="noopener">WhatsApp 311 605 4569</a></p><p><a href="https://www.instagram.com/bebliccom/" target="_blank" rel="noopener">Instagram @bebliccom</a></p></div>
+<div class="box" id="fidel"><h3>Tarjeta de sellos</h3><p>Regístrate una vez con tu documento y gana <b>un sello por cada compra desde $10.000</b>, en el local o a domicilio.</p>
+<div class="sellos" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="p">★</i></div>
+<p>Con <b>10 sellos</b> te llevas gratis <b>una gaseosa personal o un pasabocas</b> a elección. Tus sellos salen en cada recibo.</p>
+<p class="small" style="margin-top:8px">Al comprar, dinos tu nombre o tu documento para sumar el sello. El premio no aplica para licores ni cigarrillos y no se cambia por dinero.</p></div>
+<div class="box" id="registro"><h3>Regístrate</h3><p class="small" style="margin-bottom:10px">Para sumar sellos y que te atendamos más rápido.</p>
+<form id="fReg" novalidate style="display:flex;flex-direction:column;gap:12px">
+<label>Nombre completo<input id="rNom" autocomplete="name" autocapitalize="words" required maxlength="80"></label>
+<label>Documento<input id="rDoc" inputmode="numeric" autocomplete="off" required maxlength="15"></label>
+<label>Teléfono (WhatsApp)<input id="rTel" type="tel" inputmode="tel" autocomplete="tel" required maxlength="15"></label>
+<label>Correo<input id="rCor" type="email" inputmode="email" autocomplete="email" required maxlength="100"></label>
+<label class="chk"><input id="rAcep" type="checkbox"><span>Autorizo a Bebliccom a guardar y usar mis datos para registrar mis compras, la tarjeta de sellos y enviarme promociones, según la Ley 1581 de 2012. Puedo pedir que los corrijan o borren escribiendo a bebliccom@gmail.com.</span></label>
+<p class="err" id="rErr" role="alert"></p><p class="small" id="rOk" role="status" style="color:#2F6B3A;font-weight:600"></p>
+<button class="btn" id="rBtn" type="submit" style="min-height:50px">Registrarme</button></form></div>
+<div class="box"><h3>Contacto</h3><p><a href="https://wa.me/573116054569" target="_blank" rel="noopener">WhatsApp 311 605 4569</a></p><p><a href="https://www.instagram.com/bebliccom/" target="_blank" rel="noopener">Instagram @bebliccom</a></p><p><a href="mailto:bebliccom@gmail.com">Correo bebliccom@gmail.com</a></p></div>
 <p class="legal">El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad. © 2026 Bebliccom</p>
 </section>
 </main>
@@ -237,6 +252,18 @@ function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Cont
  .then(function(d){if(d&&d.productos)cargar(d.productos,d.actualizado)})
  .catch(function(){if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 traer();
+$('fReg').addEventListener('submit',function(e){e.preventDefault();var v=function(i){return $(i).value.trim()},d={nombre:v('rNom'),documento:v('rDoc').replace(/[^0-9]/g,''),telefono:v('rTel').replace(/[^0-9]/g,''),correo:v('rCor'),acepta:$('rAcep').checked};
+$('rErr').textContent='';$('rOk').textContent='';
+if(d.nombre.length<3)return $('rErr').textContent='Escribe tu nombre completo.';
+if(d.documento.length<5)return $('rErr').textContent='Escribe tu número de documento.';
+if(d.telefono.length<7)return $('rErr').textContent='Escribe tu teléfono.';
+if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.correo))return $('rErr').textContent='Revisa tu correo.';
+if(!d.acepta)return $('rErr').textContent='Para registrarte, marca la autorización de datos.';
+var b=$('rBtn');b.disabled=true;b.textContent='Registrando…';
+fetch(URL_CATALOGO.replace('catalogo_publico','registrar_cliente_web'),{method:'POST',headers:{'apikey':CLAVE,'Content-Type':'application/json'},body:JSON.stringify({c:d})})
+.then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.message||'');return j})})
+.then(function(j){b.disabled=false;b.textContent='Registrarme';$('rOk').textContent=j.msg||'¡Listo! Ya estás registrado.';if(j.ok)$('fReg').reset()})
+.catch(function(er){b.disabled=false;b.textContent='Registrarme';$('rErr').textContent=(er.message&&er.message.length<160?er.message:'No pudimos registrarte. Revisa tu conexión o escríbenos por WhatsApp.')})});
 document.addEventListener('visibilitychange',function(){if(!document.hidden)traer()});
 })();
 </script></body></html>
