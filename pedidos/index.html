@@ -196,8 +196,10 @@ try{var d0=JSON.parse(localStorage.getItem('bebliccomDatos')||'{}');if(d0.nom)$(
 ['fNom','fDir','fPago','fNota'].forEach(function(id){$(id).addEventListener('input',mensaje);$(id).addEventListener('change',mensaje)});
 function mensaje(){var l=lineas(),t=0,m=['Hola Bebliccom, quiero hacer este pedido:',''];
  l.forEach(function(x){t+=x.n*x.precio;m.push('• '+x.n+' × '+x.nombre+' — '+fmt(x.n*x.precio))});
+ var cod=l.map(function(x){var q=x.k.split('|');return q[0]+'*'+x.n+(q[1]==='s'?'E':'')}).join(' ');
  m.push('','Subtotal: '+fmt(t),'Nombre: '+$('fNom').value.trim(),'Entrega: '+tipo+(tipo==='Domicilio'?' — '+$('fDir').value.trim():''),'Pago: '+$('fPago').value);
  var nota=$('fNota').value.trim();if(nota)m.push('Nota: '+nota);
+ m.push('','Código del pedido: '+cod);
  $('enviar').href='https://wa.me/573116054569?text='+encodeURIComponent(m.join('\n'))}
 $('enviar').onclick=function(e){var err=$('err');
  if(!lineas().length){err.textContent='Agrega al menos un producto.';e.preventDefault();return}
