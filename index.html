@@ -106,6 +106,10 @@ select.in{appearance:auto}
 .camov{position:fixed;inset:0;z-index:15;background:rgba(20,20,20,.55);display:flex;align-items:flex-end;justify-content:center}
 .camovIn{background:var(--b);width:100%;max-width:560px;max-height:96vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 .fotoP{display:flex;gap:12px;align-items:flex-start;margin:4px 2px 12px}.fotoV{flex:none;width:96px;height:96px;border-radius:14px;background:#F7F1E3;border:1px solid #ECE4D2;display:grid;place-items:center;overflow:hidden}.fotoV img{width:100%;height:100%;object-fit:cover}.fotoV svg{width:56px;height:56px}.fotoB{flex:1;display:flex;flex-direction:column;gap:8px}.fotoB .btn{margin:0;flex:none;width:100%}
+.accs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 14px}.accs .btn{margin:0;min-height:46px;font-size:14px;padding:10px 12px}
+.turno{background:#fff;border:1px solid var(--l);border-radius:16px;padding:14px 16px;margin-bottom:12px}.turno h3{margin:0 0 4px;font-size:16px}.turno .two{margin-top:10px}
+.sellos{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}.sellos i{width:22px;height:22px;border-radius:999px;border:2px solid var(--o);display:inline-block}.sellos i.on{background:var(--o)}
+nav.tabs button{font-size:11px}
 .banner{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ambbg);color:var(--amb);border-radius:16px;padding:12px 14px;margin-bottom:12px;width:100%;border:0;text-align:left;font-size:14px;font-weight:600;cursor:pointer}
 .line{background:var(--b);border:1px solid var(--l);border-radius:16px;padding:12px;margin-bottom:10px}
 .line .info{font-size:13px;color:var(--t2);margin-top:6px;line-height:1.4}
@@ -201,6 +205,7 @@ main.conCarro{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
   </section>
 
   <section class="view" id="v-creditos" aria-label="Créditos">
+    <div class="accs" id="accCred"></div>
     <div id="bannerCred"></div>
     <div class="kpis">
       <div class="kpi dark"><div class="k">Por cobrar</div><div class="v" id="kPorCobrar">—</div></div>
@@ -214,7 +219,9 @@ main.conCarro{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
   </section>
 
   <section class="view" id="v-inventario" aria-label="Inventario">
+    <div class="accs" id="accInv"></div>
     <input class="search" id="qInv" type="search" placeholder="Buscar producto o código" aria-label="Buscar producto o código">
+    <div class="sec" style="margin-top:2px">Filtrar por stock</div>
     <div class="chips" role="group" aria-label="Filtro de inventario" id="fInv"></div>
     <div class="list" id="lInv"></div>
   </section>
@@ -226,7 +233,7 @@ main.conCarro{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 
   <section class="view" id="v-clientes" aria-label="Clientes">
     <input class="search" id="qCli" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente">
-    <button class="btn sec2 full" data-go="cliente" style="margin-bottom:12px">+ Cliente nuevo</button>
+    <div class="accs" id="accCli"></div>
     <div class="list" id="lCli"></div>
   </section>
 
@@ -248,6 +255,34 @@ main.conCarro{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
     <div class="kpis" id="kAlertas"></div>
     <div class="sec">Balance</div>
     <div class="kpis" id="kBalance"></div>
+  </section>
+
+  <section class="view" id="v-ventas" aria-label="Ventas">
+    <div class="accs" id="accVen"></div>
+    <div class="two">
+      <div class="fld"><label for="vnDia">Día</label><input class="in" id="vnDia" type="date"></div>
+      <div class="fld"><label for="vnQ">Buscar</label><input class="in" id="vnQ" type="search" autocomplete="off" placeholder="Nº, cliente o medio"></div>
+    </div>
+    <div id="vnRes"></div>
+    <div class="list" id="lVn"></div>
+  </section>
+
+  <section class="view" id="v-compras" aria-label="Compras">
+    <div class="accs" id="accCom"></div>
+    <div class="two">
+      <div class="fld"><label for="cpDesde">Desde</label><input class="in" id="cpDesde" type="date"></div>
+      <div class="fld"><label for="cpHasta">Hasta</label><input class="in" id="cpHasta" type="date"></div>
+    </div>
+    <div id="cpRes"></div>
+    <div class="list" id="lCp"></div>
+  </section>
+
+  <section class="view" id="v-caja" aria-label="Caja">
+    <div id="cjTurno"></div>
+    <div class="accs" id="accCaja"></div>
+    <div class="sec">Saldo del turno</div>
+    <div id="cjSaldoT"></div>
+    <div id="cjGen"></div>
   </section>
 </main>
 
@@ -298,7 +333,10 @@ var RPC = {
   registrarGasto: ['registrar_gasto', ['g']], datosCaja: ['datos_caja', ['p_fecha']], registrarCaja: ['registrar_caja', ['c']],
   reporteVentas: ['reporte_ventas', ['p_desde', 'p_hasta']], guardarProducto: ['guardar_producto', ['p']],
   pucLista: ['puc_lista', []], registrarAsiento: ['registrar_asiento', ['a']], crearApertura: ['crear_apertura', ['a']],
-  guardarFoto: ['guardar_foto', ['p_codigo', 'p_imagen']]
+  guardarFoto: ['guardar_foto', ['p_codigo', 'p_imagen']],
+  iniciarTurno: ['iniciar_turno', ['t']], saldoGeneral: ['saldo_general', []], canjearPremio: ['canjear_premio', ['c']],
+  guardarProveedor: ['guardar_proveedor', ['p']], guardarCategoria: ['guardar_categoria', ['p_actual', 'p_nuevo']],
+  listarCompras: ['listar_compras', ['p_desde', 'p_hasta']]
 };
 /* Llama al servidor. Si la sesión venció, vuelve a pedir el PIN. Sin internet, el error dice "sin conexión". */
 function run(fn, args, ok, fail) {
@@ -330,7 +368,7 @@ function recibir(d) {
   $('usr').style.display = ''; $('usr').textContent = d.usuario.nombre;
   armarNav();
   $('dlProd').innerHTML = D.productos.filter(function (p) { return p.activo; }).map(function (p) { return '<option value="' + esc(p.nombre) + '">'; }).join('');
-  $('dlCli').innerHTML = D.clientes.map(function (c) { return '<option value="' + esc(c.nombre) + '">'; }).join('');
+  $('dlCli').innerHTML = D.clientes.map(function (c) { return '<option value="' + esc(c.nombre) + '"' + (c.documento ? ' label="Doc. ' + esc(c.documento) + '"' : '') + '>'; }).join('');
   pintar();
 }
 
@@ -430,10 +468,11 @@ function abrirCliente(k) {
   if (x.saldo > 0) h += '<button class="btn" data-abono="' + esc(k) + '">Registrar abono</button>';
   if (w && x.saldo > 0) h += '<a class="btn sec2" href="https://wa.me/' + w + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">Recordar por WhatsApp</a>';
   if (w) h += '<a class="btn sec2" href="tel:+' + w + '">Llamar</a>';
-  if (x.codigo) h += '<button class="btn sec2" data-credito-cli="' + esc(x.codigo) + '">Nuevo crédito</button>';
   if (x.codigo) h += '<button class="btn sec2" data-editcli="' + esc(x.codigo) + '">Editar datos</button>';
   h += '</div>';
   if (!w && x.codigo) h += '<p class="note" style="margin:0 2px 12px">Sin teléfono. Toca <b>Editar datos</b> para agregarlo y poder enviarle recordatorios por WhatsApp.</p>';
+  if (x.codigo) h += fidCliente(x.codigo);
+  if (cli.correo) h += '<p class="note" style="margin:0 2px 10px">Correo: ' + esc(cli.correo) + (cli.origen === 'Web' ? ' · se registró en la página de pedidos' : '') + '</p>';
   h += '<div class="sec">Créditos abiertos (' + abiertos.length + ')</div>';
   h += abiertos.length ? '<div class="box">' + abiertos.map(function (c) { return filaCredito(c, k); }).join('') + '</div>' : '<p class="note">No tiene créditos abiertos.</p>';
   var cerrados = x.creditos.filter(function (c) { return c.saldo <= 0; });
@@ -462,7 +501,7 @@ function opciones(lista, sel, vacio) { return (vacio ? '<option value="">' + vac
 function chipsMedio(id, sel) { return '<div class="chips wrap" id="' + id + '" role="group">' + D.medios.map(function (m) { return '<button type="button" class="chip" data-pick="' + id + '" data-val="' + esc(m) + '" aria-pressed="' + (m === sel) + '">' + esc(m) + '</button>'; }).join('') + '</div>'; }
 function elegido(id) { var b = document.querySelector('#' + id + ' [aria-pressed="true"]'); return b ? b.getAttribute('data-val') : ''; }
 function producto(nombre) { return D.productos.filter(function (p) { return p.nombre === nombre; })[0]; }
-function clientePorNombre(n) { return D.clientes.filter(function (c) { return norm(c.nombre) === norm(n); })[0]; }
+function clientePorNombre(n) { var d = String(n || '').replace(/[^0-9]/g, ''); return D.clientes.filter(function (c) { return norm(c.nombre) === norm(n); })[0] || (d.length >= 5 ? D.clientes.filter(function (c) { return c.documento === d; })[0] : undefined); }
 function pie(texto) { return '<div id="fErr"></div><button class="btn full" id="fOk">' + texto + '</button>'; }
 
 /* ---------- Registrar (menú) ---------- */
@@ -487,6 +526,11 @@ function pintarRegistrar() {
 }
 
 function ir(accion, arg) {
+  if (accion === 'creditos') { vista = 'creditos'; window.scrollTo(0, 0); return pintar(); }
+  if (accion === 'clientesV') { vista = 'clientes'; window.scrollTo(0, 0); return pintar(); }
+  if (accion === 'tickets') return listaTickets();
+  if (accion === 'proveedores') return listaProveedores();
+  if (accion === 'categorias') return listaCategorias();
   if (accion === 'venta') { vista = 'vender'; window.scrollTo(0, 0); return pintar(); }
   if (accion === 'credito') return formCredito('');
   if (accion === 'abono') return elegirDeudor();
@@ -597,7 +641,8 @@ function formCliente(cod) {
   var h = cabecera(c ? 'Editar cliente' : 'Cliente nuevo', c ? esc(c.codigo) : '', c ? c.codigo : '');
   h += campo('clNom', 'Nombre', entrada('clNom', 'autocomplete="off" value="' + esc(c ? c.nombre : '') + '"'));
   h += campo('clTel', 'Teléfono (WhatsApp)', entrada('clTel', 'inputmode="tel" autocomplete="off" placeholder="300 123 4567" value="' + esc(c ? c.telefono : '') + '"'));
-  h += campo('clDoc', 'Documento (opcional)', entrada('clDoc', 'inputmode="numeric" autocomplete="off" value="' + esc(c ? c.documento : '') + '"'));
+  h += campo('clDoc', 'Documento (para sumar sellos)', entrada('clDoc', 'inputmode="numeric" autocomplete="off" value="' + esc(c ? c.documento : '') + '"'));
+  h += campo('clCor', 'Correo (opcional)', entrada('clCor', 'type="email" inputmode="email" autocomplete="off" value="' + esc(c ? (c.correo || '') : '') + '"'));
   if (admin()) h += '<div class="two">' + campo('clCupo', 'Cupo de crédito', dinero('clCupo', c ? c.cupo : 20000)) + campo('clPlazo', 'Plazo (días)', entrada('clPlazo', 'inputmode="numeric" value="' + (c ? c.plazo : 15) + '"')) + '</div>';
   else h += '<p class="note">El cupo y el plazo del crédito los define el administrador.</p>';
   h += campo('clNotas', 'Notas (opcional)', entrada('clNotas', 'autocomplete="off" value="' + esc(c ? c.notas : '') + '"'));
@@ -605,7 +650,7 @@ function formCliente(cod) {
   abrirPanel(h);
 }
 function guardarCliente(btn) {
-  enviar('guardarCliente', { codigo: F.codigo, nombre: val('clNom'), telefono: val('clTel'), documento: val('clDoc'), cupo: admin() ? soloNum(val('clCupo')) : '', plazo: admin() ? soloNum(val('clPlazo')) : '', notas: val('clNotas') }, btn,
+  enviar('guardarCliente', { codigo: F.codigo, nombre: val('clNom'), telefono: val('clTel'), documento: val('clDoc'), correo: val('clCor'), cupo: admin() ? soloNum(val('clCupo')) : '', plazo: admin() ? soloNum(val('clPlazo')) : '', notas: val('clNotas') }, btn,
     function (d) { var k = F.codigo || d.codigo; if (grupo(k)) abrirCliente(k); else cerrarSheet(true); });
 }
 
@@ -716,8 +761,8 @@ function formCaja() {
   if (tks.length) h += '<div class="warn">Hay ' + tks.length + (tks.length === 1 ? ' ticket abierto' : ' tickets abiertos') + ' sin cobrar por ' + pesos(tks.reduce(function (s, t) { return s + t.total; }, 0)) + '. Cóbralos antes de cerrar la caja.</div>';
   h += campo('cjFecha', 'Día', fecha('cjFecha'));
   h += '<div id="cjMov"><div class="load" style="padding:20px 0"><div class="spin"></div>Calculando el efectivo del día…</div></div>';
-  h += '<div class="two">' + campo('cjBase', 'Base inicial', dinero('cjBase', 0)) + campo('cjRet', 'Retiros o consignaciones', dinero('cjRet', 0)) + '</div>';
-  h += campo('cjCont', 'Efectivo contado', dinero('cjCont', 0, true));
+  h += '<div class="two">' + campo('cjBase', 'Empezó con (base del turno)', dinero('cjBase', 0)) + campo('cjRet', 'Retiros o consignaciones', dinero('cjRet', 0)) + '</div>';
+  h += campo('cjCont', 'Termina con (efectivo contado)', dinero('cjCont', 0, true));
   h += campo('cjNotas', 'Notas (opcional)', entrada('cjNotas', 'autocomplete="off"'));
   h += '<div id="cjRes"></div>' + pie('Guardar cierre');
   abrirPanel(h);
@@ -728,8 +773,9 @@ function cargarCaja() {
   run('datosCaja', [dia], function (m) {
     if (!F || F.tipo !== 'caja') return;
     F.mov = m;
+    if (m.turno) { $('cjBase').value = pesos(m.turno.base); $('cjBase').readOnly = true; $('cjBase').title = 'Base del inicio de turno'; }
     if (m.registro) {
-      $('cjBase').value = m.registro.base ? pesos(m.registro.base) : '';
+      if (!m.turno) $('cjBase').value = m.registro.base ? pesos(m.registro.base) : '';
       $('cjRet').value = m.registro.retiros ? pesos(m.registro.retiros) : '';
       $('cjCont').value = m.registro.contado !== '' ? pesos(m.registro.contado) : '';
       $('cjNotas').value = m.registro.notas || '';
@@ -805,11 +851,11 @@ function guardarConteo(btn) {
 /* ---------- Clientes ---------- */
 function pintarClientes() {
   var q = norm($('qCli').value);
-  var l = D.clientes.filter(function (c) { return !q || norm(c.nombre + ' ' + c.codigo + ' ' + c.telefono).indexOf(q) >= 0; })
+  var l = D.clientes.filter(function (c) { return !q || norm(c.nombre + ' ' + c.codigo + ' ' + c.telefono + ' ' + (c.documento || '') + ' ' + (c.correo || '')).indexOf(q) >= 0; })
     .sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
   $('lCli').innerHTML = l.length ? l.map(function (c) {
     var pill = c.saldo > 0 ? (c.cupoDisp < 0 ? '<span class="pill p-red">Sobre el cupo</span>' : '<span class="pill p-amb">Debe</span>') : '<span class="pill p-grn">Al día</span>';
-    return '<button class="card" data-cli="' + esc(c.codigo) + '"><div><div class="n">' + esc(c.nombre) + '</div><div class="s">' + esc(c.codigo) + (c.telefono ? ' · ' + esc(c.telefono) : ' · sin teléfono') + '</div></div><div class="r"><div class="amt">' + pesos(c.saldo) + '</div>' + pill + '</div></button>';
+    return '<button class="card" data-cli="' + esc(c.codigo) + '"><div><div class="n">' + esc(c.nombre) + '</div><div class="s">' + esc(c.codigo) + (c.telefono ? ' · ' + esc(c.telefono) : ' · sin teléfono') + fidCorto(c.codigo) + (c.origen === 'Web' ? ' · registro web' : '') + '</div></div><div class="r"><div class="amt">' + pesos(c.saldo) + '</div>' + pill + '</div></button>';
   }).join('') : '<div class="empty">No hay clientes con ese nombre.</div>';
 }
 
@@ -943,9 +989,11 @@ function pintarResumen() {
 
 function pintar() {
   if (!D) return;
-  if (vista === 'resumen' && !admin()) vista = 'vender';
-  ['vender', 'creditos', 'inventario', 'registrar', 'clientes', 'resumen'].forEach(function (v) { $('v-' + v).classList.toggle('on', v === vista); });
-  var tab = vista === 'vender' ? 'registrar' : vista;
+  if ((vista === 'resumen' || vista === 'compras') && !admin()) vista = 'vender';
+  if (vista === 'registrar') vista = 'vender';
+  ['vender', 'creditos', 'inventario', 'registrar', 'clientes', 'resumen', 'ventas', 'compras', 'caja'].forEach(function (v) { $('v-' + v).classList.toggle('on', v === vista); });
+  var tab = SEC_TAB[vista] || vista;
+  pintarAccs();
   document.querySelectorAll('nav.tabs button').forEach(function (b) { if (b.getAttribute('data-v') === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   pintarCarro();
   if (vista === 'vender') pintarVender();
@@ -954,6 +1002,9 @@ function pintar() {
   if (vista === 'registrar') pintarRegistrar();
   if (vista === 'clientes') pintarClientes();
   if (vista === 'resumen') pintarResumen();
+  if (vista === 'ventas') pintarVentasV();
+  if (vista === 'compras') pintarComprasV();
+  if (vista === 'caja') pintarCajaV();
 }
 
 var tT;
@@ -982,7 +1033,7 @@ document.addEventListener('click', function (e) {
   if ((b = t.closest('[data-volver]'))) {
     if (F && F.guardando) return;
     var v = b.getAttribute('data-volver');
-    if (grupo(v)) abrirCliente(v); else if (producto(v)) abrirProducto(v); else cerrarSheet();
+    if (v === '__prov') listaProveedores(); else if (v === '__cat') listaCategorias(); else if (grupo(v)) abrirCliente(v); else if (producto(v)) abrirProducto(v); else cerrarSheet();
     return;
   }
   if ((b = t.closest('[data-editcli]'))) { formCliente(b.getAttribute('data-editcli')); return; }
@@ -995,7 +1046,7 @@ document.addEventListener('click', function (e) {
   if (t.id === 'crNuevo') { F.nuevo = !F.nuevo; $('crNuevoBox').style.display = F.nuevo ? 'block' : 'none'; $('crCliBox').style.display = F.nuevo ? 'none' : 'block'; t.textContent = F.nuevo ? 'Elegir un cliente existente' : '+ Es un cliente nuevo'; previaCredito(); if (F.nuevo) $('crNom').focus(); return; }
   if (t.id === 'abTodo' && F) { $('abValor').value = pesos(objetivoAbono().reduce(function (s, c) { return s + c.saldo; }, 0)); previaAbono(); return; }
   if (t.id === 'fOk' && F && !t.disabled) {
-    ({ abono: guardarAbono, credito: guardarCredito, cliente: guardarCliente, compra: guardarCompra, ajuste: guardarAjuste, gasto: guardarGasto, caja: guardarCaja, conteo: guardarConteo, prod: guardarProducto, asiento: guardarAsiento, pedidowa: guardarPedidoWA, cobro: cobrar, ticket: guardarTicketForm, tkcancel: cancelarTicketForm, devol: guardarDevolucion, asigcod: guardarAsigCodigo })[F.tipo](t);
+    ({ abono: guardarAbono, credito: guardarCredito, cliente: guardarCliente, compra: guardarCompra, ajuste: guardarAjuste, gasto: guardarGasto, caja: guardarCaja, conteo: guardarConteo, prod: guardarProducto, asiento: guardarAsiento, pedidowa: guardarPedidoWA, prov: guardarProveedorF, cat: guardarCategoriaF, canje: guardarCanje, cobro: cobrar, ticket: guardarTicketForm, tkcancel: cancelarTicketForm, devol: guardarDevolucion, asigcod: guardarAsigCodigo })[F.tipo](t);
     return;
   }
   if ((b = t.closest('[data-cli]'))) { abrirCliente(b.getAttribute('data-cli')); return; }
@@ -1128,16 +1179,20 @@ var ICON = {
   creditos: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
   inventario: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>',
   clientes: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-1.5-5-4-5.6"/>',
-  resumen: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'
+  resumen: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  ventas: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6L21 7H6"/>',
+  compras: '<path d="M1 4h13v12H1zM14 9h4l4 4v3h-8z"/><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="18.5" r="2"/>',
+  caja: '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M16 14h2"/><path d="M6 6V4h12v2"/>'
 };
+/* Pestaña que se marca para cada vista */
+var SEC_TAB = { vender: 'ventas', ventas: 'ventas', registrar: 'ventas', creditos: 'clientes', clientes: 'clientes', compras: 'compras', inventario: 'inventario', caja: 'caja', resumen: 'resumen' };
 function armarNav() {
   /* Izquierda: Créditos y Clientes · centro: Registrar · derecha: Inventario y Resumen.
      El vendedor no ve Resumen: se deja el hueco para que Registrar siga en el centro. */
-  var t = [['creditos', 'Créditos'], ['clientes', 'Clientes'], ['registrar', 'Registrar'], ['inventario', 'Inventario'], admin() ? ['resumen', 'Resumen'] : null];
+  var t = [['clientes', 'Clientes'], admin() ? ['compras', 'Compras'] : null, ['ventas', 'Ventas'], ['inventario', 'Inventario'], ['caja', 'Caja'], admin() ? ['resumen', 'Resumen'] : null].filter(Boolean);
   var nav = $('nav');
-  nav.style.gridTemplateColumns = 'repeat(5,1fr)';
+  nav.style.gridTemplateColumns = 'repeat(' + t.length + ',1fr)';
   nav.innerHTML = t.map(function (x) {
-    if (!x) return '<span aria-hidden="true"></span>';
     if (x[0] === 'registrar') return '<button data-v="registrar" aria-label="Registrar"><span class="plus"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2B2B2B" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Registrar</button>';
     return '<button data-v="' + x[0] + '"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[x[0]] + '</svg>' + x[1] + '</button>';
   }).join('');
@@ -1282,7 +1337,7 @@ function pintarCobro() {
   F.medio2 = F.div ? elegido('cbMedio2') : '';
   $('cbDivBox').style.display = F.div ? '' : 'none';
   $('cbDiv').setAttribute('aria-pressed', !!F.div); $('cbDiv').textContent = F.div ? 'Pagar con un solo medio' : 'Dividir el pago en dos medios';
-  $('cbDivM1').textContent = F.medio === 'Crédito cliente' ? 'fiado' : F.medio;
+  $('cbDivM1').textContent = F.medio === 'Crédito cliente' ? 'crédito' : F.medio;
   $('cbLineas').innerHTML = CART.map(function (l) {
     var p = prodCod(l.codigo), env = p && p.retornable ? prodCod(p.envase) : null;
     return '<div class="cl"><div class="nm">' + esc(nombreLinea(l)) + '<small>' + pesos(precioLinea(l)) + ' c/u · ' + pesos(l.cant * precioLinea(l)) + '</small>' +
@@ -1680,6 +1735,192 @@ function quitarFoto() {
 }
 document.addEventListener('change', function (e) { if (e.target.id === 'pdFoto') { var f = e.target.files && e.target.files[0]; e.target.value = ''; subirFoto(f); } });
 document.addEventListener('click', function (e) { if (e.target.id === 'pdFotoQ') quitarFoto(); });
+/* ================= Secciones ================= */
+function accs(l) { return l.filter(Boolean).map(function (a, i) { return '<button class="btn' + (i ? ' sec2' : '') + '" data-go="' + a[0] + '">' + a[1] + '</button>'; }).join(''); }
+function pintarAccs() {
+  var adm = admin(), nt = (D.tickets || []).length;
+  if ($('accCli')) $('accCli').innerHTML = accs([['cliente', '+ Registrar cliente'], ['creditos', 'Créditos'], ['abono', 'Abonos']]);
+  if ($('accCred')) $('accCred').innerHTML = accs([['abono', 'Registrar abono'], ['clientesV', '← Lista de clientes']]);
+  if ($('accVen')) $('accVen').innerHTML = accs([['venta', '+ Registrar venta'], ['tickets', 'Tickets abiertos' + (nt ? ' (' + nt + ')' : '')], ['pedido', 'Pegar pedido']]);
+  if ($('accCom')) $('accCom').innerHTML = adm ? accs([['compra', '+ Registrar compra'], ['proveedores', 'Proveedores']]) : '';
+  if ($('accInv')) $('accInv').innerHTML = adm ? accs([['producto', '+ Registrar producto'], ['ajuste', 'Registrar ajuste'], ['categorias', 'Categorías'], ['conteo', 'Conteo físico']]) : '';
+  if ($('accCaja')) $('accCaja').innerHTML = accs([['caja', 'Cierre de caja'], adm ? ['gasto', 'Registrar gasto'] : null, adm ? ['asiento', 'Registrar asiento'] : null]);
+}
+function tarjetaRecibo(x) {
+  var pill = x.anulado ? '<span class="pill p-red">Anulado</span>' : x.devuelto ? '<span class="pill p-amb">Devolución</span>' : '';
+  return '<button class="card" data-rc="' + esc(x.numero) + '"><div><div class="n">' + esc(x.numero) + ' · ' + esc(x.hora) + '</div><div class="s">' +
+    esc(String(x.medio || 'Sin pago').split(' + ').map(nomMedio).join(' + ')) + (x.cliente ? ' · ' + esc(x.cliente) : '') + (admin() ? ' · ' + esc(x.vendedor) : '') + '</div></div>' +
+    '<div class="r"><div class="amt">' + pesos(x.total - (x.devuelto || 0)) + '</div>' + pill + '</div></button>';
+}
+/* Ventas: lista del día */
+var VN = { dia: '', lista: null, t: 0, cargando: false };
+function pintarVentasV() {
+  if (!$('vnDia').value) { $('vnDia').value = D.hoy; $('vnDia').max = D.hoy; }
+  var dia = $('vnDia').value;
+  if (VN.dia !== dia || !VN.lista || Date.now() - VN.t > 30000) {
+    if (!VN.cargando) {
+      VN.cargando = true; if (VN.dia !== dia) { VN.lista = null; $('lVn').innerHTML = '<div class="load" style="padding:24px 0"><div class="spin"></div></div>'; $('vnRes').innerHTML = ''; }
+      run('recibosDelDia', [dia], function (r) { VN = { dia: dia, lista: r.lista, t: Date.now(), cargando: false }; if (vista === 'ventas') listaVentasV(); },
+        function (e) { VN.cargando = false; $('lVn').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+    }
+    if (!VN.lista || VN.dia !== dia) return;
+  }
+  listaVentasV();
+}
+function listaVentasV() {
+  var q = norm($('vnQ').value), l = (VN.lista || []).filter(function (x) { return !q || norm(x.numero + ' ' + x.cliente + ' ' + x.medio + ' ' + x.vendedor).indexOf(q) >= 0; });
+  var vivos = (VN.lista || []).filter(function (x) { return !x.anulado; });
+  $('vnRes').innerHTML = '<p class="note">' + (VN.dia === D.hoy ? 'Hoy' : esc(VN.dia.split('-').reverse().join('/'))) + ' · ' + vivos.length + ' venta(s) · ' +
+    pesos(vivos.reduce(function (s, x) { return s + x.total - (x.devuelto || 0); }, 0)) + (admin() ? '' : ' · solo tus ventas') + '</p>';
+  $('lVn').innerHTML = l.length ? l.map(tarjetaRecibo).join('') : '<div class="empty">No hay ventas' + (q ? ' con esa búsqueda.' : ' ese día.') + '</div>';
+}
+/* Compras: lista por fechas (administrador) */
+var CPL = { k: '', lista: null };
+function isoMenos(dias) { var d = new Date(D.hoy + 'T12:00:00'); d.setDate(d.getDate() - dias); return d.toISOString().slice(0, 10); }
+function pintarComprasV() {
+  if (!$('cpDesde').value) { $('cpDesde').value = isoMenos(30); $('cpHasta').value = D.hoy; }
+  var k = $('cpDesde').value + '|' + $('cpHasta').value;
+  if (CPL.k === k && CPL.lista) return listaComprasV();
+  $('lCp').innerHTML = '<div class="load" style="padding:24px 0"><div class="spin"></div></div>';
+  run('listarCompras', [$('cpDesde').value, $('cpHasta').value], function (r) { CPL = { k: k, lista: r.lista }; if (vista === 'compras') listaComprasV(); },
+    function (e) { $('lCp').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+}
+function listaComprasV() {
+  var l = CPL.lista || [];
+  $('cpRes').innerHTML = '<p class="note">' + l.length + ' compra(s) · ' + pesos(l.reduce(function (s, x) { return s + Number(x.total); }, 0)) + '</p>';
+  $('lCp').innerHTML = l.length ? l.map(function (x, i) {
+    var debe = x.condicion === 'Crédito' && x.pagado < x.total;
+    return '<button class="card" data-cpi="' + i + '"><div><div class="n">' + esc(x.oc) + ' · ' + esc(x.proveedorNombre) + '</div><div class="s">' + esc(x.fecha.split('-').reverse().join('/')) + ' · ' +
+      esc(x.condicion) + (x.medio ? ' · ' + esc(nomMedio(x.medio)) : '') + ' · ' + x.lineas + ' producto(s)</div></div><div class="r"><div class="amt">' + pesos(x.total) + '</div>' +
+      (debe ? '<span class="pill p-amb">Debe ' + pesos(x.total - x.pagado) + '</span>' : '<span class="pill p-grn">Pagada</span>') + '</div></button>';
+  }).join('') : '<div class="empty">No hay compras en esas fechas.</div>';
+}
+function verCompra(i) {
+  var x = (CPL.lista || [])[i]; if (!x) return; F = null;
+  abrirPanel(cabecera(x.oc, esc(x.proveedorNombre) + ' · ' + esc(x.fecha.split('-').reverse().join('/'))) +
+    '<div class="box">' + x.detalle.map(function (d) { return '<div class="row"><span>' + esc(d.nombre) + '<br><span class="note">' + d.und + ' und</span></span><strong>' + pesos(d.costo) + '</strong></div>'; }).join('') +
+    '<div class="row"><span><b>Total</b></span><strong>' + pesos(x.total) + '</strong></div><div class="row"><span>Pagado</span><strong>' + pesos(x.pagado) + '</strong></div></div>' +
+    '<p class="note">' + esc(x.condicion) + (x.factura ? ' · factura ' + esc(x.factura) : '') + (x.quien ? ' · registró ' + esc(x.quien) : '') + '</p>');
+}
+/* Proveedores */
+function listaProveedores() {
+  F = null;
+  var l = (D.proveedoresInfo || []).slice();
+  var h = cabecera('Proveedores', l.length + ' registrado(s)') + '<button class="btn full" data-provn="">+ Proveedor nuevo</button><div class="list" style="margin-top:12px">' +
+    (l.length ? l.map(function (p) { return '<button class="card" data-provn="' + esc(p.codigo) + '"><div><div class="n">' + esc(p.nombre) + '</div><div class="s">' + esc(p.condicion) + (p.telefono ? ' · ' + esc(p.telefono) : '') + (p.diasPedido ? ' · pide ' + esc(p.diasPedido) : '') + '</div></div><div class="r">' + (p.estado === 'Activo' ? '<span class="pill p-grn">Activo</span>' : '<span class="pill p-red">Inactivo</span>') + '<div class="s">' + p.compras + ' compra(s)</div></div></button>'; }).join('') : '<div class="empty">No hay proveedores.</div>') + '</div>';
+  abrirPanel(h);
+}
+function formProveedor(cod) {
+  var p = (D.proveedoresInfo || []).filter(function (x) { return x.codigo === cod; })[0] || null;
+  F = { tipo: 'prov', codigo: p ? p.codigo : '' };
+  var v = function (k) { return esc(p ? (p[k] == null ? '' : p[k]) : ''); }, ch = function (id, ops, sel) { return '<div class="chips wrap" id="' + id + '" role="group">' + ops.map(function (o) { return '<button type="button" class="chip" data-pick="' + id + '" data-val="' + o + '" aria-pressed="' + (o === sel) + '">' + o + '</button>'; }).join('') + '</div>'; };
+  var h = cabecera(p ? 'Editar proveedor' : 'Proveedor nuevo', p ? esc(p.codigo) : '', '__prov');
+  h += campo('pvNom', 'Nombre', entrada('pvNom', 'autocomplete="off" value="' + v('nombre') + '"'));
+  h += '<div class="two">' + campo('pvTel', 'Teléfono', entrada('pvTel', 'inputmode="tel" autocomplete="off" value="' + v('telefono') + '"')) + campo('pvCon', 'Contacto (vendedor)', entrada('pvCon', 'autocomplete="off" value="' + v('contacto') + '"')) + '</div>';
+  h += '<div class="two">' + campo('pvNit', 'NIT (opcional)', entrada('pvNit', 'autocomplete="off" value="' + v('nit') + '"')) + campo('pvCor', 'Correo (opcional)', entrada('pvCor', 'type="email" autocomplete="off" value="' + v('correo') + '"')) + '</div>';
+  h += '<div class="two">' + campo('pvDP', 'Días de pedido', entrada('pvDP', 'autocomplete="off" placeholder="Ej.: martes" value="' + v('diasPedido') + '"')) + campo('pvDE', 'Días de entrega', entrada('pvDE', 'autocomplete="off" placeholder="Ej.: jueves" value="' + v('diasEntrega') + '"')) + '</div>';
+  h += '<div class="fld"><span class="lb">Forma de pago</span>' + ch('pvCond', ['Contado', 'Crédito'], p ? p.condicion : 'Contado') + '</div>';
+  h += '<div class="two">' + campo('pvPlazo', 'Plazo si es a crédito (días)', entrada('pvPlazo', 'inputmode="numeric" value="' + (p ? p.plazo : 0) + '"')) + '<div class="fld"><span class="lb">Estado</span>' + ch('pvEst', ['Activo', 'Inactivo'], p ? p.estado : 'Activo') + '</div></div>';
+  h += campo('pvNotas', 'Notas (opcional)', entrada('pvNotas', 'autocomplete="off" value="' + v('notas') + '"'));
+  h += pie(p ? 'Guardar cambios' : 'Crear proveedor');
+  abrirPanel(h);
+}
+function guardarProveedorF(btn) {
+  enviar('guardarProveedor', { codigo: F.codigo, nombre: val('pvNom'), telefono: val('pvTel'), contacto: val('pvCon'), nit: val('pvNit'), correo: val('pvCor'),
+    diasPedido: val('pvDP'), diasEntrega: val('pvDE'), condicion: elegido('pvCond'), plazo: soloNum(val('pvPlazo')), estado: elegido('pvEst'), notas: val('pvNotas') }, btn, function () { listaProveedores(); });
+}
+/* Categorías */
+function listaCategorias() {
+  F = null;
+  var l = D.categoriasInfo || [];
+  abrirPanel(cabecera('Categorías', 'Toca una para renombrarla o eliminarla') + '<button class="btn full" data-catn="">+ Categoría nueva</button><div class="list" style="margin-top:12px">' +
+    l.map(function (c) { return '<button class="card" data-catn="' + esc(c.nombre) + '"><div><div class="n">' + esc(c.nombre) + '</div></div><div class="r"><div class="s">' + c.productos + ' producto(s)</div></div></button>'; }).join('') + '</div>');
+}
+function formCategoria(nombre) {
+  var c = (D.categoriasInfo || []).filter(function (x) { return x.nombre === nombre; })[0] || null;
+  F = { tipo: 'cat', actual: c ? c.nombre : '' };
+  var h = cabecera(c ? 'Editar categoría' : 'Categoría nueva', c ? c.productos + ' producto(s)' : '', '__cat');
+  h += campo('ctNom', 'Nombre', entrada('ctNom', 'autocomplete="off" value="' + esc(c ? c.nombre : '') + '"'));
+  if (c) h += '<p class="note">Si la renombras, sus productos pasan al nombre nuevo.</p>';
+  h += pie(c ? 'Guardar nombre' : 'Crear categoría');
+  if (c) h += '<button class="btn sec2 full" id="ctDel" style="margin-top:8px;color:var(--red)"' + (c.productos ? ' disabled title="Tiene productos"' : '') + '>Eliminar categoría</button>' + (c.productos ? '<p class="note">Para eliminarla, primero cambia sus productos de categoría.</p>' : '');
+  abrirPanel(h);
+}
+function guardarCategoriaF(btn, borrar) {
+  var nuevo = borrar ? '' : val('ctNom').trim();
+  if (!borrar && !nuevo) { $('fErr').innerHTML = '<div class="err">Escribe el nombre.</div>'; return; }
+  btn.disabled = true; F.guardando = true;
+  run('guardarCategoria', [F.actual, nuevo], function (d) { F.guardando = false; recibir(d); toast(d.msg || 'Guardado.'); listaCategorias(); },
+    function (e) { F.guardando = false; btn.disabled = false; $('fErr').innerHTML = '<div class="err">No se guardó: ' + esc(msgErr(e)) + '</div>'; });
+}
+/* Caja: turno y saldos */
+function pintarCajaV() {
+  var t = D.turno, h = '';
+  if (t && t.abierto) h = '<div class="turno"><h3>Turno abierto</h3><div class="note">Desde ' + esc(t.inicio) + ' · lo abrió ' + esc(t.abre) + '</div><div class="row" style="margin-top:8px"><span>Empezó con</span><strong>' + pesos(t.base) + '</strong></div><p class="note" style="margin:6px 0 0">Al terminar, haz el <b>Cierre de caja</b> con el efectivo contado.</p></div>';
+  else {
+    if (t && !t.abierto) h = '<div class="turno"><h3>Turno cerrado</h3><div class="note">' + esc(t.inicio) + ' a ' + esc(t.cierre) + ' · ' + esc(t.abre) + (t.cierra && t.cierra !== t.abre ? ' / ' + esc(t.cierra) : '') + '</div>' +
+      '<div class="row" style="margin-top:8px"><span>Empezó con</span><strong>' + pesos(t.base) + '</strong></div><div class="row"><span>Terminó con</span><strong>' + pesos(t.contado) + '</strong></div>' +
+      (t.diferencia ? '<div class="row"><span>' + (t.diferencia > 0 ? 'Sobró' : 'Faltó') + '</span><strong style="color:' + (t.diferencia > 0 ? 'var(--amb)' : 'var(--red)') + '">' + pesos(Math.abs(t.diferencia)) + '</strong></div>' : '<div class="row"><span>Diferencia</span><strong style="color:var(--grn)">Cuadró</strong></div>') + '</div>';
+    h += '<div class="turno"><h3>Iniciar turno</h3><div class="note">Cuenta el efectivo con el que arranca la caja.</div><div class="two">' + campo('tnBase', '¿Con cuánto empieza?', dinero('tnBase', 0, true)) +
+      '<div class="fld"><span class="lb">&nbsp;</span><button class="btn full" id="tnOk">Iniciar turno</button></div></div><div id="tnErr"></div></div>';
+  }
+  $('cjTurno').innerHTML = h;
+  $('cjSaldoT').innerHTML = '<div class="load" style="padding:16px 0"><div class="spin"></div></div>';
+  run('datosCaja', [D.hoy], function (m) {
+    if (vista !== 'caja') return;
+    var s = m.saldoTurno;
+    $('cjSaldoT').innerHTML = '<div class="kpis"><div class="kpi"><div class="k">Efectivo en caja</div><div class="v">' + pesos(s.efectivo) + '</div></div><div class="kpi"><div class="k">Nequi del turno</div><div class="v">' + pesos(s.nequi) + '</div></div><div class="kpi dark"><div class="k">Total</div><div class="v">' + pesos(s.total) + '</div></div></div>' +
+      '<p class="note" style="margin:-4px 2px 12px">Efectivo = base ' + pesos(s.base) + ' + ventas y abonos en efectivo − gastos y pagos en efectivo. Nequi = transferencias del día.</p>';
+  }, function (e) { $('cjSaldoT').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+  if (!admin()) { $('cjGen').innerHTML = ''; return; }
+  $('cjGen').innerHTML = '<div class="sec">Saldo general</div><div class="load" style="padding:16px 0"><div class="spin"></div></div>';
+  run('saldoGeneral', [], function (g) {
+    if (vista !== 'caja') return;
+    $('cjGen').innerHTML = '<div class="sec">Saldo general</div><div class="kpis"><div class="kpi"><div class="k">Efectivo</div><div class="v">' + pesos(g.efectivo) + '</div></div><div class="kpi"><div class="k">Nequi</div><div class="v">' + pesos(g.nequi) + '</div></div><div class="kpi dark"><div class="k">Total</div><div class="v">' + pesos(g.total) + '</div></div></div>' +
+      '<p class="note" style="margin:-4px 2px 12px">' + (g.apertura ? 'Desde la apertura del ' + esc(String(g.apertura).split('-').reverse().join('/')) + ', según la contabilidad.' : 'Todavía no hay apertura contable: el saldo real empieza a contar desde la apertura del 1 de enero.') + '</p>';
+  }, function (e) { $('cjGen').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+}
+function iniciarTurnoV(btn) {
+  var b = soloNum(val('tnBase'));
+  if (val('tnBase') === '') { $('tnErr').innerHTML = '<div class="err">Escribe con cuánto efectivo empieza.</div>'; return; }
+  btn.disabled = true; btn.textContent = 'Iniciando…';
+  run('iniciarTurno', [{ base: b }], function (d) { recibir(d); toast(d.msg || 'Turno iniciado.'); }, function (e) { btn.disabled = false; btn.textContent = 'Iniciar turno'; $('tnErr').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+}
+/* Fidelización */
+function fidDe(cod) { return D.fid && D.fid.clientes ? D.fid.clientes[cod] : null; }
+function fidCorto(cod) { var f = fidDe(cod); if (!f) return ''; return f.premios > 0 ? ' · ★ premio' : f.sellos ? ' · ' + f.sellos + '/' + f.meta + ' sellos' : ''; }
+function textoSellos(f) { return f.premios > 0 ? '¡Tienes un premio disponible! Pídelo en tu próxima compra.' : 'Tarjeta de sellos: ' + f.sellos + ' de ' + f.meta + (f.meta - f.sellos === 1 ? ' · ¡te falta 1!' : ''); }
+function fidCliente(cod) {
+  var f = fidDe(cod); if (!f) return '';
+  var dots = ''; for (var i = 0; i < f.meta; i++) dots += '<i class="' + (i < f.sellos ? 'on' : '') + '"></i>';
+  return '<div class="turno"><h3>Tarjeta de sellos</h3><div class="note">Un sello por cada compra desde ' + pesos(D.fid.minimo) + '. Con ' + f.meta + ' sellos: ' + esc(D.fid.premio) + '.</div>' +
+    '<div class="sellos">' + dots + '</div><div class="note">' + f.sellos + ' de ' + f.meta + ' sellos · ' + f.canjes + ' premio(s) entregado(s)</div>' +
+    (f.premios > 0 ? '<button class="btn full" data-canje="' + esc(cod) + '" style="margin-top:10px">Entregar premio (' + f.premios + ')</button>' : '') + '</div>';
+}
+function formCanje(cod) {
+  var c = D.clientes.filter(function (x) { return x.codigo === cod; })[0]; if (!c) return;
+  F = { tipo: 'canje', cliente: cod };
+  var ps = D.productos.filter(function (p) { return p.activo && p.stock > 0 && (p.categoria === 'Bebidas' || p.categoria === 'Comestibles'); }).sort(function (a, b) { return a.precio - b.precio; });
+  var h = cabecera('Entregar premio', esc(c.nombre), cod);
+  h += '<p class="note">' + esc(D.fid.premio) + '. Se descuenta del inventario y queda en la contabilidad como gasto de publicidad.</p>';
+  h += campo('cnProd', 'Producto que se lleva', '<select class="in" id="cnProd">' + ps.map(function (p) { return '<option value="' + esc(p.codigo) + '">' + esc(p.nombre) + ' · ' + pesos(p.precio) + '</option>'; }).join('') + '</select>');
+  h += pie('Entregar premio');
+  abrirPanel(h);
+}
+function guardarCanje(btn) { enviar('canjearPremio', { cliente: F.cliente, codigo: val('cnProd') }, btn, function () { abrirCliente(F && F.cliente || ''); }); }
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-provn]'); if (b) { if (b.getAttribute('data-provn') !== null && e.target.closest('.panel')) formProveedor(b.getAttribute('data-provn')); return; }
+  b = e.target.closest('[data-catn]'); if (b) { formCategoria(b.getAttribute('data-catn')); return; }
+  b = e.target.closest('[data-cpi]'); if (b) { verCompra(Number(b.getAttribute('data-cpi'))); return; }
+  b = e.target.closest('[data-canje]'); if (b) { var k = b.getAttribute('data-canje'); formCanje(k); return; }
+  if (e.target.id === 'tnOk') { iniciarTurnoV(e.target); return; }
+  if (e.target.id === 'ctDel' && F && F.tipo === 'cat') { guardarCategoriaF(e.target, true); return; }
+});
+document.addEventListener('change', function (e) {
+  if (e.target.id === 'vnDia') { VN.t = 0; pintarVentasV(); }
+  if (e.target.id === 'cpDesde' || e.target.id === 'cpHasta') { CPL.k = ''; pintarComprasV(); }
+});
+document.addEventListener('input', function (e) { if (e.target.id === 'vnQ') listaVentasV(); });
 /* Regla del negocio: precio sugerido = costo / 0,75 (redondeado a la centena). */
 function sugerencia() {
   var c = soloNum(val('pdCos')), pr = soloNum(val('pdPre')), el = $('pdSug'); if (!el) return;
@@ -1949,6 +2190,7 @@ function htmlRecibo(r) {
     (pagosRecibo(r).some(function (p) { return p.medio === 'Efectivo'; }) && r.cambio > 0 ? '<div class="ln"><span>Cambio</span><span>' + pesos(r.cambio) + '</span></div>' : '') +
     ((r.devoluciones || []).length ? '<hr><div><b>Devoluciones</b></div>' + r.devoluciones.map(function (d) { return '<div class="ln"><span>' + d.cant + ' × ' + esc(d.nombre) + '</span><span>−' + pesos(d.valor) + '</span></div>' + (d.motivo ? '<small class="g">' + esc(d.fecha) + ' ' + esc(d.hora) + ' · ' + esc(d.motivo) + '</small>' : ''); }).join('') +
       '<div class="ln"><b>Total pagado</b><b>' + pesos(r.total - r.devuelto) + '</b></div>' : '') + '<hr>' +
+    (r.fid ? '<div class="c" style="margin:2px 0 8px"><b>' + esc(textoSellos(r.fid)) + '</b></div>' : '') +
     (c.mensaje ? '<div class="c g">' + mensajeRecibo(c.mensaje) + '</div>' : '') +
     (r.licor ? '<div class="c g" style="font-size:12px;margin-top:6px">El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad.</div>' : '') +
     '<div class="ln g" style="margin-top:10px"><span>' + esc(r.fecha) + ' ' + esc(r.hora) + '</span><span>' + (r.numero ? 'Nº ' + esc(r.numero) : '') + '</span></div></div>';
@@ -1988,6 +2230,7 @@ function dibujarRecibo(x, r, logo, qr) {
   if (pagosRecibo(r).some(function (p) { return p.medio === 'Efectivo'; }) && r.cambio > 0) fila('Cambio', pesos(r.cambio), '400', 18);
   if ((r.devoluciones || []).length) { raya(); fila('Devoluciones', '', '700', 18); r.devoluciones.forEach(function (d) { fila(d.cant + ' × ' + d.nombre, '−' + pesos(d.valor), '400', 17); }); fila('Total pagado', pesos(r.total - r.devuelto), '700', 19); }
   raya();
+  if (r.fid) { centro(textoSellos(r.fid), '700', 18, '#2B2B2B', 26); y += 6; }
   if (c.mensaje) String(c.mensaje).split(/\r?\n/).forEach(function (l) { l = l.trim(); if (!l) return; if (qr && /bebliccom\.github\.io\/pedidos/i.test(l)) { y += 4; x.drawImage(qr, (W - 170) / 2, y, 170, 170); y += 176; } centro(l, '400', 17, '#5A5A5A', 23); });
   if (r.licor) { y += 6; centro('El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad.', '400', 14, '#6B6355', 19); }
   y += 12; F('400', 16); x.fillStyle = '#6B6355'; x.textAlign = 'left'; x.fillText(r.fecha + ' ' + r.hora, P, y + 16); x.textAlign = 'right'; if (r.numero) x.fillText('Nº ' + r.numero, W - P, y + 16); y += 24;
@@ -2028,6 +2271,7 @@ function textoRecibo(r) {
   pagosRecibo(r).forEach(function (p) { L.push(nomMedio(p.medio) + ': ' + pesos(p.medio === 'Efectivo' && r.recibido > p.valor ? r.recibido : p.valor) + (p.medio === 'Efectivo' && r.cambio > 0 ? ' · Cambio ' + pesos(r.cambio) : '')); });
   if ((r.devoluciones || []).length) { L.push(''); L.push('Devoluciones:'); r.devoluciones.forEach(function (d) { L.push(d.cant + ' × ' + d.nombre + ' — −' + pesos(d.valor)); }); L.push('*Total pagado: ' + pesos(r.total - r.devuelto) + '*'); }
   if (r.anulado) L.push('*ANULADO*');
+  if (r.fid) { L.push(''); L.push(textoSellos(r.fid)); }
   if (c.mensaje) { L.push(''); L.push(c.mensaje); }
   if (r.licor) L.push('El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad.');
   return L.join('\n');
