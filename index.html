@@ -241,7 +241,13 @@ main.conCarro{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
   </section>
 
   <section class="view" id="v-resumen" aria-label="Resumen">
-    <div class="sec" style="margin-top:4px">Hoy</div>
+    <div class="sec" style="margin-top:4px">Estado del negocio</div>
+    <div id="enPanel"></div>
+    <div class="turno" style="margin-top:4px"><h3>Descargar Excel</h3>
+      <div class="note">Inventario, cartera y saldos al momento exacto; ventas, compras, gastos, ajustes y caja de las fechas elegidas.</div>
+      <div class="two"><div class="fld"><label for="xlDesde">Desde</label><input class="in" id="xlDesde" type="date"></div><div class="fld"><label for="xlHasta">Hasta</label><input class="in" id="xlHasta" type="date"></div></div>
+      <button class="btn full" id="xlOk" type="button">Descargar Excel</button><div id="xlErr"></div></div>
+    <div class="sec">Hoy</div>
     <div class="kpis" id="kHoy"></div>
     <div class="box" id="medios"></div>
     <div class="sec">Reporte por fechas</div>
@@ -340,7 +346,7 @@ var RPC = {
   guardarFoto: ['guardar_foto', ['p_codigo', 'p_imagen']],
   iniciarTurno: ['iniciar_turno', ['t']], saldoGeneral: ['saldo_general', []], canjearPremio: ['canjear_premio', ['c']],
   guardarProveedor: ['guardar_proveedor', ['p']], guardarCategoria: ['guardar_categoria', ['p_actual', 'p_nuevo']],
-  listarCompras: ['listar_compras', ['p_desde', 'p_hasta']], listarRecibos: ['listar_recibos', ['p_desde', 'p_hasta', 'p_q']]
+  listarCompras: ['listar_compras', ['p_desde', 'p_hasta']], listarRecibos: ['listar_recibos', ['p_desde', 'p_hasta', 'p_q']], estadoNegocio: ['estado_negocio', []], exportarDatos: ['exportar_datos', ['p_desde', 'p_hasta']]
 };
 /* Llama al servidor. Si la sesión venció, vuelve a pedir el PIN. Sin internet, el error dice "sin conexión". */
 function run(fn, args, ok, fail) {
@@ -992,6 +998,7 @@ document.addEventListener('change', function (e) { if (e.target.id === 'rpDesde'
 
 function pintarResumen() {
   pintarRpFiltros();
+  pintarEstado();
   var vh = D.ventasHoy;
   $('kHoy').innerHTML = kpis([{ titulo: 'Ventas de hoy', valor: pesos(vh.total) }, { titulo: 'Ganancia de hoy', valor: pesos(vh.ganancia) }, { titulo: 'Recibos', valor: vh.recibos }, { titulo: 'Ticket promedio', valor: vh.recibos ? pesos(vh.total / vh.recibos) : '$0' }], true);
   var med = Object.keys(vh.porMedio).sort(function (a, b) { return vh.porMedio[b] - vh.porMedio[a]; });
@@ -1944,6 +1951,142 @@ document.addEventListener('change', function (e) {
   if (e.target.id === 'cpDesde' || e.target.id === 'cpHasta') { CPL.k = ''; pintarComprasV(); }
 });
 document.addEventListener('input', function (e) { if (e.target.id === 'vnQ') { clearTimeout(VN.tm); VN.tm = setTimeout(function () { pintarVentasV(true); }, 350); } });
+/* ================= Estado del negocio ================= */
+var EN = { r: null, t: 0, cargando: false };
+function pintarEstado(forzar) {
+  if (!$('xlDesde').value) { $('xlDesde').value = D.hoy.slice(0, 8) + '01'; $('xlHasta').value = D.hoy; $('xlHasta').max = D.hoy; }
+  if (EN.r && !forzar && Date.now() - EN.t < 60000) return dibujarEstado();
+  if (EN.cargando) return; EN.cargando = true;
+  if (!EN.r) $('enPanel').innerHTML = '<div class="load" style="padding:16px 0"><div class="spin"></div></div>';
+  run('estadoNegocio', [], function (r) { EN = { r: r, t: Date.now(), cargando: false }; if (vista === 'resumen') dibujarEstado(); },
+    function (e) { EN.cargando = false; $('enPanel').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+}
+function dibujarEstado() {
+  var r = EN.r, i = r.inventario, c = r.cartera, d = r.dinero, m = r.mes;
+  var k = function (t, v, dark) { return '<div class="kpi' + (dark ? ' dark' : '') + '"><div class="k">' + t + '</div><div class="v">' + v + '</div></div>'; };
+  $('enPanel').innerHTML =
+    '<p class="note" style="margin:0 2px 8px">Al ' + esc(fechaCorta(r.momento.slice(0, 10))) + ' a las ' + esc(r.momento.slice(11)) + ' · <button class="lnk" id="enAct" type="button">Actualizar</button></p>' +
+    '<div class="kpis">' + k('Unidades en inventario', Number(i.unidades).toLocaleString('es-CO'), true) + k('Productos activos', i.productos) +
+      k('Inventario a costo', pesos(i.valorCosto)) + k('Inventario a precio de venta', pesos(i.valorVenta)) +
+      k('Agotados', i.agotados) + k('Por pedir', i.pedir) + (i.revisar ? k('Stock negativo (revisar)', i.revisar) : '') + '</div>' +
+    '<div class="kpis">' + k('Te deben los clientes', pesos(c.total)) + k('Clientes con deuda', c.clientes) + (c.mora ? k('En mora', pesos(c.mora)) : '') +
+      k('Debes a proveedores', pesos(r.porPagar)) + '</div>' +
+    '<div class="kpis">' + k('Efectivo', pesos(d.efectivo)) + k('Nequi', pesos(d.nequi)) + k('Total disponible', pesos(d.total), true) + '</div>' +
+    (d.apertura ? '' : '<p class="note" style="margin:-4px 2px 10px">Efectivo y Nequi cuentan desde la apertura contable; mientras no exista (prueba de diciembre), muestran solo lo movido en la app.</p>') +
+    '<div class="kpis">' + k('Ventas de hoy', pesos(r.ventasHoy.ventas)) + k('Recibos de hoy', r.ventasHoy.recibos) +
+      k('Ventas del mes', pesos(m.ventas)) + k('Ganancia del mes', pesos(m.ganancia)) + '</div>' +
+    '<p class="note" style="margin:-4px 2px 12px">Unidades e inventario valorizado incluyen todo lo que hay en existencia (envases incluidos), igual que la hoja "Inventario" del Excel. Ganancia del mes = ventas − costo de lo vendido − gastos.</p>';
+}
+/* Excel (.xlsx) armado en el celular, sin librerías */
+var CRC = (function () { var t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipear(files) {
+  var enc = new TextEncoder(), parts = [], central = [], off = 0;
+  var u16 = function (v) { return [v & 255, (v >>> 8) & 255]; }, u32 = function (v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; };
+  files.forEach(function (f) {
+    var name = enc.encode(f[0]), data = enc.encode(f[1]), crc = crc32(data);
+    var head = [].concat([0x50, 0x4b, 3, 4], u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0));
+    parts.push(new Uint8Array(head), name, data);
+    central.push(new Uint8Array([].concat([0x50, 0x4b, 1, 2], u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off))), name);
+    off += head.length + name.length + data.length;
+  });
+  var csize = central.reduce(function (s, a) { return s + a.length; }, 0);
+  return new Blob(parts.concat(central, [new Uint8Array([].concat([0x50, 0x4b, 5, 6], u16(0), u16(0), u16(files.length), u16(files.length), u32(csize), u32(off), u16(0)))]),
+    { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function xesc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, ''); }
+function colL(n) { var s = ''; n++; while (n) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+/* hoja: { nombre, cols: [[titulo, clave, tipo('t'|'n'|'$'|'f'), ancho]], filas: [obj], total: [claves a sumar] } */
+function hojaXml(h) {
+  var rows = [], fmt = { t: 0, n: 3, '$': 2, f: 4 };
+  rows.push('<row r="1">' + h.cols.map(function (c, i) { return '<c r="' + colL(i) + '1" t="inlineStr" s="1"><is><t>' + xesc(c[0]) + '</t></is></c>'; }).join('') + '</row>');
+  h.filas.forEach(function (f, j) {
+    var r = j + 2;
+    rows.push('<row r="' + r + '">' + h.cols.map(function (c, i) {
+      var v = f[c[1]], ref = colL(i) + r, tp = c[2] === 'x' ? (f._t || 't') : c[2];
+      if (v === null || v === undefined || v === '') return '';
+      if (tp === 'n' || tp === '$') return '<c r="' + ref + '" s="' + fmt[tp] + '"><v>' + Number(v) + '</v></c>';
+      if (tp === 'f') { var p = String(v).split('-'); if (p.length === 3) { var dd = (Date.UTC(+p[0], +p[1] - 1, +p[2]) - Date.UTC(1899, 11, 30)) / 864e5; return '<c r="' + ref + '" s="4"><v>' + dd + '</v></c>'; } }
+      return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xesc(v) + '</t></is></c>';
+    }).join('') + '</row>');
+  });
+  if (h.total && h.filas.length) {
+    var r = h.filas.length + 2;
+    rows.push('<row r="' + r + '">' + h.cols.map(function (c, i) {
+      if (i === 0) return '<c r="A' + r + '" t="inlineStr" s="1"><is><t>Total</t></is></c>';
+      if (h.total.indexOf(c[1]) < 0) return '';
+      return '<c r="' + colL(i) + r + '" s="' + (c[2] === '$' ? 5 : 6) + '"><f>SUM(' + colL(i) + '2:' + colL(i) + (r - 1) + ')</f></c>';
+    }).join('') + '</row>');
+  }
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+    '<cols>' + h.cols.map(function (c, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + (c[3] || 14) + '" customWidth="1"/>'; }).join('') + '</cols>' +
+    '<sheetData>' + rows.join('') + '</sheetData>' + (h.filas.length ? '<autoFilter ref="A1:' + colL(h.cols.length - 1) + (h.filas.length + 1) + '"/>' : '') + '</worksheet>';
+}
+function libroXlsx(hojas) {
+  var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    hojas.map(function (h, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>';
+  var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+    hojas.map(function (h, i) { return '<sheet name="' + xesc(h.nombre) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>';
+  var wbr = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    hojas.map(function (h, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+    '<Relationship Id="rId' + (hojas.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  var st = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts>' +
+    '<fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFF7F1E3"/><name val="Arial"/></font></fonts>' +
+    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2B2B2B"/></patternFill></fill></fills>' +
+    '<borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="7">' +
+    '<xf numFmtId="0" fontId="0"/><xf numFmtId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" applyNumberFormat="1"/><xf numFmtId="3" fontId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" applyNumberFormat="1"/>' +
+    '<xf numFmtId="164" fontId="1" fillId="2" applyNumberFormat="1" applyFont="1" applyFill="1"/><xf numFmtId="3" fontId="1" fillId="2" applyNumberFormat="1" applyFont="1" applyFill="1"/></cellXfs>' +
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  var files = [['[Content_Types].xml', ct], ['_rels/.rels', rels], ['xl/workbook.xml', wb], ['xl/_rels/workbook.xml.rels', wbr], ['xl/styles.xml', st]];
+  hojas.forEach(function (h, i) { files.push(['xl/worksheets/sheet' + (i + 1) + '.xml', hojaXml(h)]); });
+  return zipear(files);
+}
+function hojasExport(x) {
+  var e = x.estado, i = e.inventario, c = e.cartera, d = e.dinero, m = e.mes;
+  var res = [['Generado', fechaCorta(e.momento.slice(0, 10)) + ' ' + e.momento.slice(11)], ['Periodo del libro', fechaCorta(x.desde) + ' a ' + fechaCorta(x.hasta)],
+    ['Unidades en inventario', i.unidades, 'n'], ['Productos activos', i.productos, 'n'], ['Inventario a costo', i.valorCosto, '$'], ['Inventario a precio de venta', i.valorVenta, '$'],
+    ['Productos agotados', i.agotados, 'n'], ['Productos por pedir', i.pedir, 'n'], ['Te deben los clientes', c.total, '$'], ['Clientes con deuda', c.clientes, 'n'],
+    ['Cartera en mora', c.mora, '$'], ['Debes a proveedores', e.porPagar, '$'], ['Efectivo', d.efectivo, '$'], ['Nequi', d.nequi, '$'], ['Total disponible', d.total, '$'],
+    ['Ventas de hoy', e.ventasHoy.ventas, '$'], ['Ventas del mes', m.ventas, '$'], ['Costo de lo vendido (mes)', m.costo, '$'], ['Gastos del mes', m.gastos, '$'], ['Ganancia del mes', m.ganancia, '$']]
+    .map(function (r) { return { a: r[0], b: r[1], _t: r[2] || 't' }; });
+  return [{ nombre: 'Resumen', cols: [['Dato', 'a', 't', 32], ['Valor', 'b', 'x', 24]], filas: res },
+    { nombre: 'Inventario', cols: [['Código', 'codigo', 't', 10], ['Producto', 'nombre', 't', 34], ['Categoría', 'categoria', 't', 14], ['Unidades', 'stock', 'n', 10], ['Mínimo', 'minimo', 'n', 9], ['Estado', 'estado', 't', 10],
+      ['Costo unitario', 'costo', '$', 14], ['Precio', 'precio', '$', 12], ['Valor a costo', 'valorCosto', '$', 15], ['Valor a precio', 'valorVenta', '$', 15], ['Próximo vencimiento', 'vence', 'f', 14], ['Activo', 'activo', 't', 8]],
+      filas: x.inventario, total: ['stock', 'valorCosto', 'valorVenta'] },
+    { nombre: 'Ventas', cols: [['Recibo', 'numero', 't', 10], ['Fecha', 'fecha', 'f', 12], ['Hora', 'hora', 't', 7], ['Cliente', 'cliente', 't', 24], ['Documento', 'documento', 't', 13], ['Vendedor', 'vendedor', 't', 14],
+      ['Canal', 'canal', 't', 10], ['Medio de pago', 'medio', 't', 22], ['Total', 'total', '$', 12], ['Devuelto', 'devuelto', '$', 11], ['Estado', 'estado', 't', 10]], filas: x.ventas, total: ['total', 'devuelto'] },
+    { nombre: 'Detalle ventas', cols: [['Recibo', 'numero', 't', 10], ['Fecha', 'fecha', 'f', 12], ['Código', 'codigo', 't', 10], ['Producto', 'producto', 't', 34], ['Cantidad', 'cant', 'n', 9], ['Precio', 'precio', '$', 11],
+      ['Descuento', 'descuento', '$', 11], ['Subtotal', 'subtotal', '$', 12], ['Costo', 'costo', '$', 12], ['Ganancia', 'ganancia', '$', 12], ['Estado', 'estado', 't', 10]], filas: x.lineas, total: ['cant', 'subtotal', 'costo', 'ganancia'] },
+    { nombre: 'Cartera', cols: [['Crédito', 'credito', 't', 10], ['Fecha', 'fecha', 'f', 12], ['Cliente', 'cliente', 't', 26], ['Detalle', 'detalle', 't', 18], ['Valor', 'valor', '$', 12], ['Abonado', 'abonado', '$', 12],
+      ['Saldo', 'saldo', '$', 12], ['Vence', 'vence', 'f', 12], ['Estado', 'estado', 't', 12]], filas: x.cartera, total: ['valor', 'abonado', 'saldo'] },
+    { nombre: 'Compras', cols: [['Orden', 'oc', 't', 10], ['Fecha', 'fecha', 'f', 12], ['Proveedor', 'proveedor', 't', 26], ['Factura', 'factura', 't', 12], ['Condición', 'condicion', 't', 10], ['Medio', 'medio', 't', 14],
+      ['Total', 'total', '$', 12], ['Pagado', 'pagado', '$', 12], ['Debe', 'debe', '$', 12]], filas: x.compras, total: ['total', 'pagado', 'debe'] },
+    { nombre: 'Gastos', cols: [['Fecha', 'fecha', 'f', 12], ['Categoría', 'categoria', 't', 16], ['Concepto', 'concepto', 't', 30], ['Beneficiario', 'beneficiario', 't', 20], ['Medio', 'medio', 't', 14], ['Valor', 'valor', '$', 12], ['Registró', 'quien', 't', 14]], filas: x.gastos, total: ['valor'] },
+    { nombre: 'Ajustes', cols: [['Ajuste', 'id', 't', 10], ['Fecha', 'fecha', 'f', 12], ['Tipo', 'tipo', 't', 20], ['Motivo', 'motivo', 't', 20], ['Código', 'codigo', 't', 10], ['Producto', 'producto', 't', 30], ['Cantidad', 'cantidad', 'n', 10], ['Valor a costo', 'valor', '$', 14], ['Responsable', 'responsable', 't', 14]], filas: x.ajustes, total: ['cantidad', 'valor'] },
+    { nombre: 'Caja', cols: [['Fecha', 'fecha', 'f', 12], ['Base', 'base', '$', 12], ['Retiros', 'retiros', '$', 12], ['Esperado', 'esperado', '$', 12], ['Contado', 'contado', '$', 12], ['Diferencia', 'diferencia', '$', 12], ['Responsable', 'responsable', 't', 14], ['Notas', 'notas', 't', 30]], filas: x.caja, total: ['diferencia'] }];
+}
+function descargarExcel(btn) {
+  var d = $('xlDesde').value, h = $('xlHasta').value;
+  if (!d || !h) { $('xlErr').innerHTML = '<div class="err">Elige las dos fechas.</div>'; return; }
+  $('xlErr').innerHTML = ''; btn.disabled = true; btn.textContent = 'Preparando…';
+  run('exportarDatos', [d, h], function (x) {
+    try {
+      var hojas = hojasExport(x);
+      var blob = libroXlsx(hojas), nombre = 'Bebliccom_' + x.estado.momento.slice(0, 10) + '_' + x.estado.momento.slice(11).replace(':', 'h') + '.xlsx';
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      toast('Excel descargado: ' + nombre);
+    } catch (er) { $('xlErr').innerHTML = '<div class="err">No se pudo armar el archivo: ' + esc(er.message) + '</div>'; }
+    btn.disabled = false; btn.textContent = 'Descargar Excel';
+  }, function (e) { btn.disabled = false; btn.textContent = 'Descargar Excel'; $('xlErr').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+}
+document.addEventListener('click', function (e) {
+  if (e.target.id === 'xlOk') descargarExcel(e.target);
+  if (e.target.id === 'enAct') pintarEstado(true);
+});
 /* Regla del negocio: precio sugerido = costo / 0,75 (redondeado a la centena). */
 function sugerencia() {
   var c = soloNum(val('pdCos')), pr = soloNum(val('pdPre')), el = $('pdSug'); if (!el) return;
