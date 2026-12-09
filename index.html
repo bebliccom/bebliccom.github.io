@@ -2606,7 +2606,7 @@ function htmlRecibo(r) {
   var c = r.cfg || D.cfg || { empresa: 'Bebliccom' };
   var h = '<div class="rc">' + (r.anulado ? '<div class="anul">ANULADO</div>' : '') + (r.pendiente ? '<div class="pend">Pendiente de enviar · sin número todavía</div>' : '') +
     '<div class="c">' + LOGO_RC + '<div style="font-family:Poppins,sans-serif;font-weight:800;font-size:22px">' + esc((c.empresa || 'Bebliccom').toLowerCase()) + '</div>' +
-    (c.nit ? '<div class="g">NIT ' + esc(c.nit) + '</div>' : '') + (c.direccion ? '<div class="g">' + esc(c.direccion) + '</div>' : '') +
+    (c.direccion ? '<div class="g">' + esc(c.direccion) + '</div>' : '') +
     (c.eslogan ? '<div class="g">' + esc(c.eslogan) + '</div>' : '') + (c.telefono ? '<div class="g">' + esc(c.telefono) + '</div>' : '') + (c.correo ? '<div class="g">' + esc(c.correo) + '</div>' : '') + '</div><hr>' +
     '<div class="c"><div class="tt">' + pesos(r.total) + '</div><div class="g">Total</div></div><hr>' +
     '<div>Empleado: ' + esc(r.vendedor) + '</div>' + (r.cliente ? '<div>Cliente: ' + esc(r.cliente) + '</div>' : '') + '<hr>' +
@@ -2643,7 +2643,7 @@ function dibujarRecibo(x, r, logo, qr) {
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, 4000);
   if (logo) { x.drawImage(logo, (W - 81) / 2, y, 81, 60); y += 66; }
   centro((c.empresa || 'Bebliccom').toLowerCase(), '800', 32, '#2B2B2B', 40, 'Poppins, Arial, sans-serif');
-  [c.nit ? 'NIT ' + c.nit : '', c.direccion, c.eslogan, c.telefono, c.correo].forEach(function (t) { if (t) centro(t, '400', 17, '#5A5A5A', 23); });
+  [c.direccion, c.eslogan, c.telefono, c.correo].forEach(function (t) { if (t) centro(t, '400', 17, '#5A5A5A', 23); });
   raya();
   centro(pesos(r.total), '800', 44, '#2B2B2B', 50, 'Poppins, Arial, sans-serif'); centro('Total', '400', 17, '#5A5A5A', 22);
   raya();
