@@ -1936,24 +1936,123 @@ function verPedido(p) {
   h += '<p class="note">' + (p.entrega ? 'Entrega esperada ' + fechaCorta(p.entrega) + ' · ' : '') + (p.notas ? 'Notas: ' + esc(p.notas) + ' · ' : '') + 'Costos aproximados con el costo actual; no se envían al proveedor.</p>';
   if (abierto) {
     h += '<div class="accs">' +
-      '<a class="btn" id="pdWa" target="_blank" rel="noopener" href="https://wa.me/' + tel + '?text=' + encodeURIComponent(textoPedido(p)) + '">Enviar por WhatsApp' + (tel ? '' : ' (elegir chat)') + '</a>' +
+      '<button class="btn" id="pdShare" type="button" disabled>Preparando imagen…</button>' +
+      '<a class="btn sec2" id="pdWa" target="_blank" rel="noopener" href="https://wa.me/' + tel + '?text=' + encodeURIComponent(textoPedido(p)) + '">Enviar texto por WhatsApp' + (tel ? '' : ' (elegir chat)') + '</a>' +
       '<button class="btn sec2" id="pdCopiar" type="button">Copiar texto</button><button class="btn sec2" id="pdPdf" type="button">Imprimir / PDF</button>' +
       '<button class="btn sec2" id="pdEditar" type="button">Editar</button>' +
       (p.estado === 'Borrador' ? '<button class="btn sec2" id="pdEnviado" type="button">Marcar como enviado</button>' : '') + '</div>';
     h += '<button class="btn full" id="pdRecibir" type="button" style="margin-top:4px">Llegó la mercancía: registrar compra</button>';
     h += '<button class="btn sec2 full" id="pdAnular" type="button" style="margin-top:8px;color:var(--red)">Anular pedido</button><div id="fErr"></div>';
-  } else h += '<div class="accs"><button class="btn sec2" id="pdCopiar" type="button">Copiar texto</button><button class="btn sec2" id="pdPdf" type="button">Imprimir / PDF</button></div>';
+  } else h += '<div class="accs"><button class="btn sec2" id="pdShare" type="button" disabled>Preparando imagen…</button><button class="btn sec2" id="pdCopiar" type="button">Copiar texto</button><button class="btn sec2" id="pdPdf" type="button">Imprimir / PDF</button></div>';
   abrirPanel(h);
+  prepararImagenPedido(p);
+}
+/* Imagen del pedido (como el recibo): solo lo que necesita el proveedor */
+var PD_IMG = null;
+function dibujarPedido(x, p, logo) {
+  /* Formato de orden de compra / remisión al proveedor (sin precios) */
+  var c = D.cfg || {}, W = 820, P = 40, y = 40, AN = W - 2 * P, G = '#D4AF37', K = '#2B2B2B', S = '#6B6355';
+  var F = function (peso, tam, fam) { x.font = peso + ' ' + tam + 'px ' + (fam || 'Inter, Arial, sans-serif'); };
+  var lineas = function (t, max) { var pal = String(t || '').split(' '), out = [], cur = ''; pal.forEach(function (w) { var q = cur ? cur + ' ' + w : w; if (x.measureText(q).width > max && cur) { out.push(cur); cur = w; } else cur = q; }); if (cur) out.push(cur); return out.length ? out : ['']; };
+  var txt = function (t, px, py, peso, tam, col, al, fam) { F(peso, tam, fam); x.fillStyle = col || K; x.textAlign = al || 'left'; x.fillText(t, px, py); };
+  var rect = function (rx, ry, rw, rh, fill, stroke) { if (fill) { x.fillStyle = fill; x.fillRect(rx, ry, rw, rh); } if (stroke) { x.strokeStyle = stroke; x.lineWidth = 1.5; x.strokeRect(rx, ry, rw, rh); } };
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, 8000);
+  /* Encabezado */
+  if (logo) x.drawImage(logo, P, y, 68, 50);
+  txt('bebliccom', P + 80, y + 34, '800', 34, K, 'left', 'Poppins, Arial, sans-serif');
+  var yi = y + 62;
+  [c.eslogan || 'Bebidas, licores y comestibles', c.nit ? 'NIT ' + c.nit : '', c.direccion, [c.telefono ? 'Tel./WhatsApp ' + c.telefono : '', c.correo].filter(Boolean).join(' · ')].forEach(function (t) {
+    if (!t) return; F('400', 15); lineas(t, 430).forEach(function (l) { txt(l, P, yi + 14, '400', 15, S); yi += 20; });
+  });
+  var bx = W - P - 270; rect(bx, y, 270, 44, K); txt('ORDEN DE COMPRA', bx + 135, y + 29, '800', 20, '#F7F1E3', 'center', 'Poppins, Arial, sans-serif');
+  rect(bx, y + 44, 270, 96, '#F7F1E3', '#E3DACB');
+  [['Nº', p.id], ['Fecha', fechaCorta(p.fecha)], ['Entrega', p.entrega ? fechaCorta(p.entrega) : 'Por confirmar']].forEach(function (r, i) {
+    txt(r[0], bx + 14, y + 72 + i * 28, '600', 15, S); txt(r[1], bx + 256, y + 72 + i * 28, i === 0 ? '800' : '600', i === 0 ? 18 : 15, K, 'right');
+  });
+  y = Math.max(yi, y + 140) + 16;
+  rect(P, y, AN, 4, G); y += 22;
+  /* Proveedor / Entregar en */
+  var cw = (AN - 20) / 2, alto = 0, cajas = [
+    ['PROVEEDOR', [p.proveedorNombre, p.contacto ? 'Atención: ' + p.contacto : '', p.telefono ? 'Tel. ' + p.telefono : '']],
+    ['ENTREGAR EN', [c.empresa || 'Bebliccom', c.direccion || 'Apartadó', c.telefono ? 'Tel. ' + c.telefono : '']]];
+  var hs = cajas.map(function (cj) { F('500', 16); var n = 0; cj[1].forEach(function (t) { if (t) n += lineas(t, cw - 28).length; }); return 44 + n * 22; });
+  alto = Math.max(hs[0], hs[1]);
+  cajas.forEach(function (cj, i) {
+    var cx = P + i * (cw + 20), cy = y + 30; rect(cx, y, cw, alto, null, '#E3DACB'); rect(cx, y, cw, 26, '#F7F1E3');
+    txt(cj[0], cx + 14, y + 18, '700', 13, S);
+    cj[1].forEach(function (t, j) { if (!t) return; F(j === 0 ? '700' : '400', 16); lineas(t, cw - 28).forEach(function (l) { txt(l, cx + 14, cy + 18, j === 0 ? '700' : '400', 16, K); cy += 22; }); });
+  });
+  y += alto + 24;
+  /* Tabla de productos */
+  var col = [{ t: '#', w: 36, a: 'center' }, { t: 'CÓDIGO', w: 92 }, { t: 'PRODUCTO', w: 0 }, { t: 'PRESENTACIÓN', w: 140 }, { t: 'CANT.', w: 70, a: 'right' }, { t: 'UNIDADES', w: 92, a: 'right' }];
+  col[2].w = AN - col.reduce(function (s2, k) { return s2 + k.w; }, 0);
+  var xs = [], acc = P; col.forEach(function (k) { xs.push(acc); acc += k.w; });
+  var celda = function (t, i, cy, peso, tam, color) { var k = col[i], px = k.a === 'right' ? xs[i] + k.w - 10 : k.a === 'center' ? xs[i] + k.w / 2 : xs[i] + 10; txt(t, px, cy, peso, tam, color, k.a || 'left'); };
+  rect(P, y, AN, 34, K); col.forEach(function (k, i) { celda(k.t, i, y + 22, '700', 13, '#F7F1E3'); }); y += 34;
+  var und = 0;
+  p.lineas.forEach(function (l, i) {
+    F('500', 16); var ls = lineas(l.nombre, col[2].w - 20), h = Math.max(36, 14 + ls.length * 21);
+    if (i % 2) rect(P, y, AN, h, '#FBF8F1');
+    var cy = y + 24;
+    celda(String(i + 1), 0, cy, '600', 15, S); celda(l.codigo, 1, cy, '400', 14, S);
+    ls.forEach(function (t, j) { txt(t, xs[2] + 10, cy + j * 21, '500', 16, K); });
+    celda((l.unidad || 'Unidad') + (l.factor > 1 ? ' x' + l.factor : ''), 3, cy, '400', 15, K);
+    celda(String(l.cant), 4, cy, '700', 17, K); celda(String(l.cant * l.factor), 5, cy, '500', 16, K);
+    und += l.cant * l.factor; y += h;
+    x.strokeStyle = '#E3DACB'; x.lineWidth = 1; x.beginPath(); x.moveTo(P, y); x.lineTo(W - P, y); x.stroke();
+  });
+  rect(P, y, AN, 38, '#F7F1E3'); txt('Total: ' + p.lineas.length + ' producto(s)', P + 14, y + 25, '700', 16, K);
+  txt('Unidades', xs[4] + col[4].w - 10, y + 25, '600', 15, S, 'right'); txt(String(und), xs[5] + col[5].w - 10, y + 25, '800', 17, K, 'right');
+  y += 38 + 22;
+  /* Notas y condiciones */
+  var bloque = function (titulo, t) { F('400', 15); var ls = lineas(t, AN - 28); rect(P, y, AN, 34 + ls.length * 21, null, '#E3DACB'); txt(titulo, P + 14, y + 20, '700', 13, S); ls.forEach(function (l, i) { txt(l, P + 14, y + 42 + i * 21, '400', 15, K); }); y += 34 + ls.length * 21 + 14; };
+  if (p.notas) bloque('NOTAS', p.notas);
+  bloque('CONDICIONES', 'Confirmar disponibilidad, precio y fecha de entrega antes de despachar. Despachar solo lo indicado en esta orden y enviar la factura con la mercancía, a nombre de ' + (c.empresa || 'Bebliccom') + '.');
+  /* Firmas */
+  y += 40; var fw = (AN - 60) / 2;
+  [['Elaboró', p.quien || ''], ['Recibido por (proveedor)', '']].forEach(function (f, i) {
+    var fx = P + i * (fw + 60); x.strokeStyle = K; x.lineWidth = 1.2; x.beginPath(); x.moveTo(fx, y); x.lineTo(fx + fw, y); x.stroke();
+    txt(f[0] + (f[1] ? ': ' + f[1] : ''), fx, y + 20, '400', 14, S);
+  });
+  y += 44;
+  txt('Orden generada en la app de ' + (c.empresa || 'Bebliccom') + ' · ' + p.id, W / 2, y + 12, '400', 12, '#9A9080', 'center');
+  return y + 34;
+}
+function prepararImagenPedido(p) {
+  PD_IMG = null;
+  var fuentes = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 32px Poppins'), document.fonts.load('400 17px Inter'), document.fonts.load('700 19px Inter')]).catch(function () {}) : Promise.resolve();
+  Promise.all([cargarImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LOGO_RC.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))), fuentes]).then(function (v) {
+    if (PED !== p) return;
+    var m = document.createElement('canvas').getContext('2d'); m.canvas.width = 820; m.canvas.height = 8000;
+    var alto = dibujarPedido(m, p, v[0]), k = 2, cv = document.createElement('canvas');
+    cv.width = 820 * k; cv.height = alto * k; var x = cv.getContext('2d'); x.scale(k, k); dibujarPedido(x, p, v[0]);
+    cv.toBlob(function (b) {
+      if (PED !== p || !b) return;
+      PD_IMG = new File([b], 'Orden de compra ' + p.id + ' Bebliccom.png', { type: 'image/png' });
+      var bt = $('pdShare'); if (bt) { bt.disabled = false; bt.textContent = puedeCompartirPedido() ? 'Compartir orden de compra' : 'Descargar orden de compra'; }
+    }, 'image/png');
+  });
+}
+function puedeCompartirPedido() { try { return !!(PD_IMG && navigator.canShare && navigator.canShare({ files: [PD_IMG] })); } catch (e) { return false; } }
+function compartirPedido() {
+  if (!PD_IMG) return;
+  var p = PED;
+  if (puedeCompartirPedido()) navigator.share({ files: [PD_IMG], title: 'Orden de compra ' + p.id, text: 'Orden de compra ' + p.id + ' · Bebliccom' }).then(function () { marcarEnviado(p); }).catch(function () {});
+  else { var a = document.createElement('a'), u = URL.createObjectURL(PD_IMG); a.href = u; a.download = PD_IMG.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); marcarEnviado(p); }
+}
+function marcarEnviado(p0) {
+  if (!p0 || p0.estado !== 'Borrador') return;
+  run('estadoPedido', [p0.id, 'Enviado'], function (d) { CPL.t = 0; if (vista === 'compras') pintarComprasV(true); if (PED && PED.id === p0.id && !F) verPedido(d.pedido); }, function () {});
 }
 function imprimirPedido(p) {
+  /* Imprime / guarda en PDF el mismo formato de la imagen */
+  if (!PD_IMG) { toast('Un momento: se está preparando la orden.'); return; }
   var w = window.open('', '_blank'); if (!w) { toast('Permite las ventanas emergentes para imprimir.'); return; }
-  var filas = p.lineas.map(function (l, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(l.codigo) + '</td><td>' + esc(l.nombre) + '</td><td class="n">' + l.cant + '</td><td>' + esc(l.unidad) + (l.factor > 1 ? ' x' + l.factor : '') + '</td><td class="n">' + l.cant * l.factor + '</td></tr>'; }).join('');
-  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Pedido ' + esc(p.id) + ' · Bebliccom</title><style>body{font-family:Arial,sans-serif;color:#2B2B2B;margin:32px;font-size:13px}h1{font-size:22px;margin:0}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #D4AF37;padding-bottom:12px;margin-bottom:16px}.logo{font-size:26px;font-weight:700}table{width:100%;border-collapse:collapse;margin-top:12px}th{background:#2B2B2B;color:#F7F1E3;text-align:left;padding:7px;font-size:12px}td{border-bottom:1px solid #ddd;padding:7px}.n{text-align:right}.meta td{border:0;padding:2px 12px 2px 0}.pie{margin-top:28px;font-size:12px;color:#555}@media print{body{margin:12mm}}</style></head><body>' +
-    '<div class="top"><div><div class="logo">bebliccom</div><div>Bebidas, licores y comestibles · Apartadó</div><div>WhatsApp 311 605 4569 · bebliccom@gmail.com</div></div><div style="text-align:right"><h1>ORDEN DE PEDIDO</h1><div style="font-size:16px;font-weight:700">' + esc(p.id) + '</div></div></div>' +
-    '<table class="meta"><tr><td><b>Proveedor:</b> ' + esc(p.proveedorNombre) + '</td><td><b>Fecha:</b> ' + fechaCorta(p.fecha) + '</td></tr><tr><td><b>Contacto:</b> ' + esc(p.contacto || '') + (p.telefono ? ' · ' + esc(p.telefono) : '') + '</td><td><b>Entrega:</b> ' + (p.entrega ? fechaCorta(p.entrega) : 'por confirmar') + '</td></tr></table>' +
-    '<table><thead><tr><th>#</th><th>Código</th><th>Producto</th><th class="n">Cant.</th><th>Presentación</th><th class="n">Unidades</th></tr></thead><tbody>' + filas + '</tbody></table>' +
-    (p.notas ? '<p><b>Notas:</b> ' + esc(p.notas) + '</p>' : '') + '<p class="pie">Por favor confirmar disponibilidad, precio y fecha de entrega. Elaboró: ' + esc(p.quien || '') + '</p></body></html>');
-  w.document.close(); setTimeout(function () { w.focus(); w.print(); }, 300);
+  var u = URL.createObjectURL(PD_IMG);
+  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Orden de compra ' + esc(p.id) + ' · Bebliccom</title><style>@page{size:letter;margin:10mm}body{margin:0;background:#fff}img{width:100%;display:block}</style></head><body><img src="' + u + '" alt="Orden de compra ' + esc(p.id) + '"></body></html>');
+  w.document.close();
+  var im = w.document.querySelector('img'), listo = function () { w.focus(); w.print(); };
+  if (im.complete) setTimeout(listo, 200); else im.onload = function () { setTimeout(listo, 200); };
 }
 function recibirPedidoV(p) {
   formCompra();
@@ -1983,7 +2082,8 @@ document.addEventListener('click', function (e) {
   if (t.id === 'pdEnviado') { cambiarEstadoPedido(t, 'Enviado'); return; }
   if (t.id === 'pdAnular') { if (confirm('¿Anular el pedido ' + PED.id + '?')) cambiarEstadoPedido(t, 'Anulado'); return; }
   if (t.id === 'pdRecibir') { recibirPedidoV(PED); return; }
-  if (t.id === 'pdWa' && PED && PED.estado === 'Borrador') { var p0 = PED; setTimeout(function () { run('estadoPedido', [p0.id, 'Enviado'], function (d) { CPL.t = 0; if (PED && PED.id === p0.id && !F) verPedido(d.pedido); }, function () {}); }, 400); }
+  if (t.id === 'pdShare') { compartirPedido(); return; }
+  if (t.id === 'pdWa' && PED && PED.estado === 'Borrador') { var p0 = PED; setTimeout(function () { marcarEnviado(p0); }, 400); }
 });
 document.addEventListener('input', function (e) {
   var t = e.target;
