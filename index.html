@@ -106,6 +106,7 @@ select.in{appearance:auto}
 .camov{position:fixed;inset:0;z-index:15;background:rgba(20,20,20,.55);display:flex;align-items:flex-end;justify-content:center}
 .camovIn{background:var(--b);width:100%;max-width:560px;max-height:96vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 .fotoP{display:flex;gap:12px;align-items:flex-start;margin:4px 2px 12px}.fotoV{flex:none;width:96px;height:96px;border-radius:14px;background:#F7F1E3;border:1px solid #ECE4D2;display:grid;place-items:center;overflow:hidden}.fotoV img{width:100%;height:100%;object-fit:cover}.fotoV svg{width:56px;height:56px}.fotoB{flex:1;display:flex;flex-direction:column;gap:8px}.fotoB .btn{margin:0;flex:none;width:100%}
+.lnk{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .accs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 14px}.accs .btn{margin:0;min-height:46px;font-size:14px;padding:10px 12px}
 .turno{background:#fff;border:1px solid var(--l);border-radius:16px;padding:14px 16px;margin-bottom:12px}.turno h3{margin:0 0 4px;font-size:16px}.turno .two{margin-top:10px}
 .sellos{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}.sellos i{width:22px;height:22px;border-radius:999px;border:2px solid var(--o);display:inline-block}.sellos i.on{background:var(--o)}
@@ -223,6 +224,8 @@ main.conCarro{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
     <input class="search" id="qInv" type="search" placeholder="Buscar producto o código" aria-label="Buscar producto o código">
     <div class="sec" style="margin-top:2px">Filtrar por stock</div>
     <div class="chips" role="group" aria-label="Filtro de inventario" id="fInv"></div>
+    <div class="sec" style="margin-top:2px">Categoría</div>
+    <div class="chips" role="group" aria-label="Categoría" id="cInv"></div>
     <div class="list" id="lInv"></div>
   </section>
 
@@ -259,9 +262,10 @@ main.conCarro{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 
   <section class="view" id="v-ventas" aria-label="Ventas">
     <div class="accs" id="accVen"></div>
+    <input class="search" id="vnQ" type="search" autocomplete="off" placeholder="Buscar recibo: número, cliente, documento o medio" aria-label="Buscar recibo">
     <div class="two">
-      <div class="fld"><label for="vnDia">Día</label><input class="in" id="vnDia" type="date"></div>
-      <div class="fld"><label for="vnQ">Buscar</label><input class="in" id="vnQ" type="search" autocomplete="off" placeholder="Nº, cliente o medio"></div>
+      <div class="fld"><label for="vnDesde">Desde</label><input class="in" id="vnDesde" type="date"></div>
+      <div class="fld"><label for="vnHasta">Hasta</label><input class="in" id="vnHasta" type="date"></div>
     </div>
     <div id="vnRes"></div>
     <div class="list" id="lVn"></div>
@@ -303,7 +307,7 @@ main.conCarro{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 </div>
 
 <script>
-var D = null, vista = 'vender', fCred = 'pendientes', fInv = 'todos', fVen = '';
+var D = null, vista = 'vender', fCred = 'pendientes', fInv = 'todos', fVen = '', cInv = '';
 /* Conexión con la base de datos (Supabase). La sesión la guarda la librería en este celular. */
 var sb = window.supabase.createClient(BEB_CONFIG.url, BEB_CONFIG.anonKey, { auth: { storageKey: 'bebliccom_auth', persistSession: true, autoRefreshToken: true } });
 var TOKEN = '';
@@ -336,7 +340,7 @@ var RPC = {
   guardarFoto: ['guardar_foto', ['p_codigo', 'p_imagen']],
   iniciarTurno: ['iniciar_turno', ['t']], saldoGeneral: ['saldo_general', []], canjearPremio: ['canjear_premio', ['c']],
   guardarProveedor: ['guardar_proveedor', ['p']], guardarCategoria: ['guardar_categoria', ['p_actual', 'p_nuevo']],
-  listarCompras: ['listar_compras', ['p_desde', 'p_hasta']]
+  listarCompras: ['listar_compras', ['p_desde', 'p_hasta']], listarRecibos: ['listar_recibos', ['p_desde', 'p_hasta', 'p_q']]
 };
 /* Llama al servidor. Si la sesión venció, vuelve a pedir el PIN. Sin internet, el error dice "sin conexión". */
 function run(fn, args, ok, fail) {
@@ -869,18 +873,30 @@ function pintarInventario() {
   if (cuenta(neg)) filtros.push(['neg', 'Revisar (' + cuenta(neg) + ')']);
   $('fInv').innerHTML = filtros.map(function (f) { return '<button class="chip" data-f="' + f[0] + '" aria-pressed="' + (fInv === f[0]) + '">' + f[1] + '</button>'; }).join('');
   var q = norm($('qInv').value);
+  var cats = {}; ps.forEach(function (p) { var c = p.categoria || 'Sin categoría'; cats[c] = (cats[c] || 0) + 1; });
+  var nomCats = Object.keys(cats).sort(function (a, b) { return a.localeCompare(b); });
+  if (cInv && !cats[cInv]) cInv = '';
+  $('cInv').innerHTML = [['', 'Todas (' + ps.length + ')']].concat(nomCats.map(function (c) { return [c, c + ' (' + cats[c] + ')']; }))
+    .map(function (c) { return '<button class="chip" data-cat="' + esc(c[0]) + '" aria-pressed="' + (cInv === c[0]) + '">' + esc(c[1]) + '</button>'; }).join('');
   var l = ps.filter(function (p) {
+    if (cInv && (p.categoria || 'Sin categoría') !== cInv) return false;
     if (fInv === 'pedir' && !pedir(p)) return false;
     if (fInv === 'agotado' && !ago(p)) return false;
     if (fInv === 'vence' && !venc(p)) return false;
     if (fInv === 'neg' && !neg(p)) return false;
     return !q || norm(p.nombre + ' ' + p.codigo + ' ' + p.categoria).indexOf(q) >= 0;
-  }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+  }).sort(function (a, b) { return (a.categoria || 'Sin categoría').localeCompare(b.categoria || 'Sin categoría') || a.nombre.localeCompare(b.nombre); });
+  var catAnt = null;
   $('lInv').innerHTML = l.length ? l.map(function (p) {
+    var c = p.categoria || 'Sin categoría', sep = '';
+    if (c !== catAnt) { sep = '<div class="sec" style="margin:12px 2px 6px">' + esc(c) + ' · ' + l.filter(function (x) { return (x.categoria || 'Sin categoría') === c; }).length + '</div>'; catAnt = c; }
+    return sep + tarjetaProd(p);
+  }).join('') : '<div class="empty">No hay productos en este filtro.</div>';
+}
+function tarjetaProd(p) {
     var pill = p.stock < 0 ? '<span class="pill p-red">Revisar</span>' : p.estadoStock === 'Agotado' ? '<span class="pill p-red">Agotado</span>' : p.estadoStock === 'Pedir' ? '<span class="pill p-amb">Pedir</span>' : '<span class="pill p-grn">OK</span>';
     var v = p.estadoVenc === 'Vencido' ? ' · <strong style="color:var(--red)">Vencido</strong>' : p.estadoVenc === 'Por vencer' ? ' · <strong style="color:var(--amb)">vence ' + esc(p.vence) + '</strong>' : '';
     return '<button class="card" data-prod="' + esc(p.nombre) + '"><div><div class="n">' + esc(p.nombre) + '</div><div class="s">' + esc(p.codigo) + ' · ' + pesos(p.precio) + v + '</div></div><div class="r"><div class="amt">' + p.stock + '</div>' + pill + '</div></button>';
-  }).join('') : '<div class="empty">No hay productos en este filtro.</div>';
 }
 function abrirProducto(nombre) {
   var p = producto(nombre); if (!p) return;
@@ -1014,6 +1030,7 @@ function cerrarSheet(forzar) { if (!forzar && F && F.guardando) return; cerrarOv
 /* ---------- Eventos ---------- */
 $('nav').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; vista = b.getAttribute('data-v'); window.scrollTo(0, 0); pintar(); });
 $('fCred').addEventListener('click', function (e) { var b = e.target.closest('[data-f]'); if (b) { fCred = b.getAttribute('data-f'); pintarCreditos(); } });
+$('cInv').addEventListener('click', function (e) { var b = e.target.closest('[data-cat]'); if (b) { cInv = b.getAttribute('data-cat'); pintarInventario(); } });
 $('fInv').addEventListener('click', function (e) { var b = e.target.closest('[data-f]'); if (b) { fInv = b.getAttribute('data-f'); pintarInventario(); } });
 ['qCred', 'qCli', 'qInv'].forEach(function (id) { $(id).addEventListener('input', pintar); });
 
@@ -1739,7 +1756,7 @@ document.addEventListener('click', function (e) { if (e.target.id === 'pdFotoQ')
 function accs(l) { return l.filter(Boolean).map(function (a, i) { return '<button class="btn' + (i ? ' sec2' : '') + '" data-go="' + a[0] + '">' + a[1] + '</button>'; }).join(''); }
 function pintarAccs() {
   var adm = admin(), nt = (D.tickets || []).length;
-  if ($('accCli')) $('accCli').innerHTML = accs([['cliente', '+ Registrar cliente'], ['creditos', 'Créditos'], ['abono', 'Abonos']]);
+  if ($('accCli')) $('accCli').innerHTML = accs([['cliente', '+ Registrar cliente'], ['creditos', 'Créditos'], ['abono', 'Registrar abono']]);
   if ($('accCred')) $('accCred').innerHTML = accs([['abono', 'Registrar abono'], ['clientesV', '← Lista de clientes']]);
   if ($('accVen')) $('accVen').innerHTML = accs([['venta', '+ Registrar venta'], ['tickets', 'Tickets abiertos' + (nt ? ' (' + nt + ')' : '')], ['pedido', 'Pegar pedido']]);
   if ($('accCom')) $('accCom').innerHTML = adm ? accs([['compra', '+ Registrar compra'], ['proveedores', 'Proveedores']]) : '';
@@ -1752,28 +1769,34 @@ function tarjetaRecibo(x) {
     esc(String(x.medio || 'Sin pago').split(' + ').map(nomMedio).join(' + ')) + (x.cliente ? ' · ' + esc(x.cliente) : '') + (admin() ? ' · ' + esc(x.vendedor) : '') + '</div></div>' +
     '<div class="r"><div class="amt">' + pesos(x.total - (x.devuelto || 0)) + '</div>' + pill + '</div></button>';
 }
-/* Ventas: lista del día */
-var VN = { dia: '', lista: null, t: 0, cargando: false };
-function pintarVentasV() {
-  if (!$('vnDia').value) { $('vnDia').value = D.hoy; $('vnDia').max = D.hoy; }
-  var dia = $('vnDia').value;
-  if (VN.dia !== dia || !VN.lista || Date.now() - VN.t > 30000) {
-    if (!VN.cargando) {
-      VN.cargando = true; if (VN.dia !== dia) { VN.lista = null; $('lVn').innerHTML = '<div class="load" style="padding:24px 0"><div class="spin"></div></div>'; $('vnRes').innerHTML = ''; }
-      run('recibosDelDia', [dia], function (r) { VN = { dia: dia, lista: r.lista, t: Date.now(), cargando: false }; if (vista === 'ventas') listaVentasV(); },
-        function (e) { VN.cargando = false; $('lVn').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
-    }
-    if (!VN.lista || VN.dia !== dia) return;
-  }
-  listaVentasV();
+/* Ventas: todos los recibos, con filtro por fechas y búsqueda */
+var VN = { k: '', r: null, t: 0, cargando: false, tm: 0 };
+function vnClave() { return ($('vnDesde').value || '') + '|' + ($('vnHasta').value || '') + '|' + norm($('vnQ').value).trim(); }
+function pintarVentasV(forzar) {
+  if (!$('vnHasta').max) { $('vnHasta').max = D.hoy; $('vnDesde').max = D.hoy; }
+  var k = vnClave();
+  if (!forzar && VN.k === k && VN.r && Date.now() - VN.t < 30000) return listaVentasV();
+  if (VN.cargando && VN.k === k) return;
+  VN.cargando = true; VN.k = k;
+  if (!VN.r) $('lVn').innerHTML = '<div class="load" style="padding:24px 0"><div class="spin"></div></div>';
+  run('listarRecibos', [$('vnDesde').value, $('vnHasta').value, $('vnQ').value.trim()], function (r) {
+    if (VN.k !== k) return; VN.r = r; VN.t = Date.now(); VN.cargando = false; if (vista === 'ventas') listaVentasV();
+  }, function (e) { VN.cargando = false; $('lVn').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
 }
 function listaVentasV() {
-  var q = norm($('vnQ').value), l = (VN.lista || []).filter(function (x) { return !q || norm(x.numero + ' ' + x.cliente + ' ' + x.medio + ' ' + x.vendedor).indexOf(q) >= 0; });
-  var vivos = (VN.lista || []).filter(function (x) { return !x.anulado; });
-  $('vnRes').innerHTML = '<p class="note">' + (VN.dia === D.hoy ? 'Hoy' : esc(VN.dia.split('-').reverse().join('/'))) + ' · ' + vivos.length + ' venta(s) · ' +
-    pesos(vivos.reduce(function (s, x) { return s + x.total - (x.devuelto || 0); }, 0)) + (admin() ? '' : ' · solo tus ventas') + '</p>';
-  $('lVn').innerHTML = l.length ? l.map(tarjetaRecibo).join('') : '<div class="empty">No hay ventas' + (q ? ' con esa búsqueda.' : ' ese día.') + '</div>';
+  var r = VN.r || { lista: [], n: 0, valor: 0, todos: 0, mostrados: 0 }, d = $('vnDesde').value, h = $('vnHasta').value, q = $('vnQ').value.trim();
+  var rango = d && h ? (d === h ? fechaCorta(d) : fechaCorta(d) + ' a ' + fechaCorta(h)) : d ? 'Desde ' + fechaCorta(d) : h ? 'Hasta ' + fechaCorta(h) : 'Todos los recibos';
+  $('vnRes').innerHTML = '<p class="note">' + rango + ' · ' + r.n + ' venta(s) · ' + pesos(r.valor) + (admin() ? '' : ' · solo tus ventas') +
+    (r.todos > r.mostrados ? ' · se muestran los ' + r.mostrados + ' más recientes' : '') +
+    (d || h || q ? ' · <button class="lnk" id="vnLimpiar" type="button">Quitar filtros</button>' : '') + '</p>';
+  var ult = '';
+  $('lVn').innerHTML = r.lista.length ? r.lista.map(function (x) {
+    var sep = x.fecha !== ult ? '<div class="sec" style="margin:10px 2px 6px">' + (x.fecha === D.hoy ? 'Hoy' : fechaCorta(x.fecha)) + '</div>' : '';
+    ult = x.fecha; return sep + tarjetaRecibo(x);
+  }).join('') : '<div class="empty">No hay recibos' + (q ? ' con esa búsqueda.' : d || h ? ' en esas fechas.' : ' todavía.') + '</div>';
 }
+function fechaCorta(f) { return String(f).split('-').reverse().join('/'); }
+document.addEventListener('click', function (e) { if (e.target.id === 'vnLimpiar') { $('vnDesde').value = ''; $('vnHasta').value = ''; $('vnQ').value = ''; pintarVentasV(true); } });
 /* Compras: lista por fechas (administrador) */
 var CPL = { k: '', lista: null };
 function isoMenos(dias) { var d = new Date(D.hoy + 'T12:00:00'); d.setDate(d.getDate() - dias); return d.toISOString().slice(0, 10); }
@@ -1917,10 +1940,10 @@ document.addEventListener('click', function (e) {
   if (e.target.id === 'ctDel' && F && F.tipo === 'cat') { guardarCategoriaF(e.target, true); return; }
 });
 document.addEventListener('change', function (e) {
-  if (e.target.id === 'vnDia') { VN.t = 0; pintarVentasV(); }
+  if (e.target.id === 'vnDesde' || e.target.id === 'vnHasta') pintarVentasV(true);
   if (e.target.id === 'cpDesde' || e.target.id === 'cpHasta') { CPL.k = ''; pintarComprasV(); }
 });
-document.addEventListener('input', function (e) { if (e.target.id === 'vnQ') listaVentasV(); });
+document.addEventListener('input', function (e) { if (e.target.id === 'vnQ') { clearTimeout(VN.tm); VN.tm = setTimeout(function () { pintarVentasV(true); }, 350); } });
 /* Regla del negocio: precio sugerido = costo / 0,75 (redondeado a la centena). */
 function sugerencia() {
   var c = soloNum(val('pdCos')), pr = soloNum(val('pdPre')), el = $('pdSug'); if (!el) return;
