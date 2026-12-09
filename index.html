@@ -279,6 +279,8 @@ main.conCarro{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 
   <section class="view" id="v-compras" aria-label="Compras">
     <div class="accs" id="accCom"></div>
+    <div class="chips" role="group" aria-label="Ver" id="cpModo"></div>
+    <input class="search" id="cpQ" type="search" autocomplete="off" placeholder="Buscar compra: número, proveedor, factura o producto" aria-label="Buscar en compras">
     <div class="two">
       <div class="fld"><label for="cpDesde">Desde</label><input class="in" id="cpDesde" type="date"></div>
       <div class="fld"><label for="cpHasta">Hasta</label><input class="in" id="cpHasta" type="date"></div>
@@ -346,7 +348,8 @@ var RPC = {
   guardarFoto: ['guardar_foto', ['p_codigo', 'p_imagen']],
   iniciarTurno: ['iniciar_turno', ['t']], saldoGeneral: ['saldo_general', []], canjearPremio: ['canjear_premio', ['c']],
   guardarProveedor: ['guardar_proveedor', ['p']], guardarCategoria: ['guardar_categoria', ['p_actual', 'p_nuevo']],
-  listarCompras: ['listar_compras', ['p_desde', 'p_hasta']], listarRecibos: ['listar_recibos', ['p_desde', 'p_hasta', 'p_q']], estadoNegocio: ['estado_negocio', []], exportarDatos: ['exportar_datos', ['p_desde', 'p_hasta']]
+  listarCompras: ['listar_compras', ['p_desde', 'p_hasta']], listarRecibos: ['listar_recibos', ['p_desde', 'p_hasta', 'p_q']], buscarCompras: ['buscar_compras', ['p_desde', 'p_hasta', 'p_q']], listarPedidos: ['listar_pedidos', ['p_desde', 'p_hasta', 'p_q']],
+  guardarPedido: ['guardar_pedido', ['p']], estadoPedido: ['estado_pedido', ['p_id', 'p_estado']], recibirPedido: ['recibir_pedido', ['p_id', 'p_oc']], estadoNegocio: ['estado_negocio', []], exportarDatos: ['exportar_datos', ['p_desde', 'p_hasta']]
 };
 /* Llama al servidor. Si la sesión venció, vuelve a pedir el PIN. Sin internet, el error dice "sin conexión". */
 function run(fn, args, ok, fail) {
@@ -540,6 +543,7 @@ function ir(accion, arg) {
   if (accion === 'clientesV') { vista = 'clientes'; window.scrollTo(0, 0); return pintar(); }
   if (accion === 'tickets') return listaTickets();
   if (accion === 'proveedores') return listaProveedores();
+  if (accion === 'pedidoProv') return formPedido(null);
   if (accion === 'categorias') return listaCategorias();
   if (accion === 'venta') { vista = 'vender'; window.scrollTo(0, 0); return pintar(); }
   if (accion === 'credito') return formCredito('');
@@ -718,8 +722,14 @@ function totalCompra() {
   $('cpMedF').style.display = elegido('cpCond') === 'Crédito' ? 'none' : 'block';
 }
 function guardarCompra(btn) {
-  enviar('registrarCompra', { proveedor: val('cpProv'), fecha: val('cpFecha'), factura: val('cpFac'), condicion: elegido('cpCond'), medio: elegido('cpMed'), notas: val('cpNotas'), actualizarCostos: $('cpCostos').checked,
-    lineas: F.lineas.filter(function (l) { return l.producto; }) }, btn);
+  var ped = F.pedido;
+  enviar('registrarCompra', { proveedor: val('cpProv'), fecha: val('cpFecha'), factura: val('cpFac'), condicion: elegido('cpCond'), medio: elegido('cpMed'), notas: (ped ? 'Pedido ' + ped + '. ' : '') + val('cpNotas'), actualizarCostos: $('cpCostos').checked,
+    lineas: F.lineas.filter(function (l) { return l.producto; }) }, btn, function (d) {
+      cerrarSheet(true); CPL.t = 0;
+      var oc = (String(d.msg || '').match(/OC-[0-9]+/) || [])[0];
+      if (ped && oc) run('recibirPedido', [ped, oc], function (r) { toast(r.msg); if (vista === 'compras') pintarComprasV(true); }, function (e) { toast('La compra quedó guardada, pero el pedido no se marcó como recibido: ' + msgErr(e)); });
+      else if (vista === 'compras') pintarComprasV(true);
+    });
 }
 
 /* ---------- Ajuste ---------- */
@@ -1070,7 +1080,7 @@ document.addEventListener('click', function (e) {
   if (t.id === 'crNuevo') { F.nuevo = !F.nuevo; $('crNuevoBox').style.display = F.nuevo ? 'block' : 'none'; $('crCliBox').style.display = F.nuevo ? 'none' : 'block'; t.textContent = F.nuevo ? 'Elegir un cliente existente' : '+ Es un cliente nuevo'; previaCredito(); if (F.nuevo) $('crNom').focus(); return; }
   if (t.id === 'abTodo' && F) { $('abValor').value = pesos(objetivoAbono().reduce(function (s, c) { return s + c.saldo; }, 0)); previaAbono(); return; }
   if (t.id === 'fOk' && F && !t.disabled) {
-    ({ abono: guardarAbono, credito: guardarCredito, cliente: guardarCliente, compra: guardarCompra, ajuste: guardarAjuste, gasto: guardarGasto, caja: guardarCaja, conteo: guardarConteo, prod: guardarProducto, asiento: guardarAsiento, pedidowa: guardarPedidoWA, prov: guardarProveedorF, cat: guardarCategoriaF, canje: guardarCanje, cobro: cobrar, ticket: guardarTicketForm, tkcancel: cancelarTicketForm, devol: guardarDevolucion, asigcod: guardarAsigCodigo })[F.tipo](t);
+    ({ abono: guardarAbono, credito: guardarCredito, cliente: guardarCliente, compra: guardarCompra, ajuste: guardarAjuste, gasto: guardarGasto, caja: guardarCaja, conteo: guardarConteo, prod: guardarProducto, asiento: guardarAsiento, pedidowa: guardarPedidoWA, pedido: guardarPedidoF, prov: guardarProveedorF, cat: guardarCategoriaF, canje: guardarCanje, cobro: cobrar, ticket: guardarTicketForm, tkcancel: cancelarTicketForm, devol: guardarDevolucion, asigcod: guardarAsigCodigo })[F.tipo](t);
     return;
   }
   if ((b = t.closest('[data-cli]'))) { abrirCliente(b.getAttribute('data-cli')); return; }
@@ -1766,7 +1776,7 @@ function pintarAccs() {
   if ($('accCli')) $('accCli').innerHTML = accs([['cliente', '+ Registrar cliente'], ['creditos', 'Créditos'], ['abono', 'Registrar abono']]);
   if ($('accCred')) $('accCred').innerHTML = accs([['abono', 'Registrar abono'], ['clientesV', '← Lista de clientes']]);
   if ($('accVen')) $('accVen').innerHTML = accs([['venta', '+ Registrar venta'], ['tickets', 'Tickets abiertos' + (nt ? ' (' + nt + ')' : '')], ['pedido', 'Pegar pedido']]);
-  if ($('accCom')) $('accCom').innerHTML = adm ? accs([['compra', '+ Registrar compra'], ['proveedores', 'Proveedores']]) : '';
+  if ($('accCom')) $('accCom').innerHTML = adm ? accs([['compra', '+ Registrar compra'], ['pedidoProv', 'Nuevo pedido'], ['proveedores', 'Proveedores']]) : '';
   if ($('accInv')) $('accInv').innerHTML = adm ? accs([['producto', '+ Registrar producto'], ['ajuste', 'Registrar ajuste'], ['categorias', 'Categorías'], ['conteo', 'Conteo físico']]) : '';
   if ($('accCaja')) $('accCaja').innerHTML = accs([['caja', 'Cierre de caja'], adm ? ['gasto', 'Registrar gasto'] : null, adm ? ['asiento', 'Registrar asiento'] : null]);
 }
@@ -1804,34 +1814,185 @@ function listaVentasV() {
 }
 function fechaCorta(f) { return String(f).split('-').reverse().join('/'); }
 document.addEventListener('click', function (e) { if (e.target.id === 'vnLimpiar') { $('vnDesde').value = ''; $('vnHasta').value = ''; $('vnQ').value = ''; pintarVentasV(true); } });
-/* Compras: lista por fechas (administrador) */
-var CPL = { k: '', lista: null };
+/* Compras y pedidos a proveedores (administrador) */
+var CPL = { modo: 'compras', k: '', r: null, t: 0, cargando: false, tm: 0 };
 function isoMenos(dias) { var d = new Date(D.hoy + 'T12:00:00'); d.setDate(d.getDate() - dias); return d.toISOString().slice(0, 10); }
-function pintarComprasV() {
-  if (!$('cpDesde').value) { $('cpDesde').value = isoMenos(30); $('cpHasta').value = D.hoy; }
-  var k = $('cpDesde').value + '|' + $('cpHasta').value;
-  if (CPL.k === k && CPL.lista) return listaComprasV();
-  $('lCp').innerHTML = '<div class="load" style="padding:24px 0"><div class="spin"></div></div>';
-  run('listarCompras', [$('cpDesde').value, $('cpHasta').value], function (r) { CPL = { k: k, lista: r.lista }; if (vista === 'compras') listaComprasV(); },
-    function (e) { $('lCp').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+function cpClave() { return CPL.modo + '|' + ($('cpDesde').value || '') + '|' + ($('cpHasta').value || '') + '|' + norm($('cpQ').value).trim(); }
+function pintarComprasV(forzar) {
+  if (!$('cpHasta').max) { $('cpHasta').max = D.hoy; $('cpDesde').max = D.hoy; }
+  $('cpModo').innerHTML = [['compras', 'Compras recibidas'], ['pedidos', 'Pedidos a proveedores']].map(function (m) { return '<button class="chip" data-cpmodo="' + m[0] + '" aria-pressed="' + (CPL.modo === m[0]) + '">' + m[1] + '</button>'; }).join('');
+  $('cpQ').placeholder = CPL.modo === 'compras' ? 'Buscar compra: número, proveedor, factura o producto' : 'Buscar pedido: número, proveedor, estado o producto';
+  var k = cpClave();
+  if (!forzar && CPL.k === k && CPL.r && Date.now() - CPL.t < 30000) return listaComprasV();
+  if (CPL.cargando && CPL.k === k) return;
+  CPL.cargando = true; CPL.k = k; CPL.r = null;
+  $('lCp').innerHTML = '<div class="load" style="padding:24px 0"><div class="spin"></div></div>'; $('cpRes').innerHTML = '';
+  run(CPL.modo === 'compras' ? 'buscarCompras' : 'listarPedidos', [$('cpDesde').value, $('cpHasta').value, $('cpQ').value.trim()], function (r) {
+    if (CPL.k !== k) return; CPL.r = r; CPL.t = Date.now(); CPL.cargando = false; if (vista === 'compras') listaComprasV();
+  }, function (e) { CPL.cargando = false; $('lCp').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
 }
+function pillPedido(e) { return '<span class="pill ' + ({ Borrador: 'p-amb', Enviado: 'p-amb', Recibido: 'p-grn', Anulado: 'p-red' }[e] || '') + '">' + esc(e) + '</span>'; }
 function listaComprasV() {
-  var l = CPL.lista || [];
-  $('cpRes').innerHTML = '<p class="note">' + l.length + ' compra(s) · ' + pesos(l.reduce(function (s, x) { return s + Number(x.total); }, 0)) + '</p>';
-  $('lCp').innerHTML = l.length ? l.map(function (x, i) {
-    var debe = x.condicion === 'Crédito' && x.pagado < x.total;
-    return '<button class="card" data-cpi="' + i + '"><div><div class="n">' + esc(x.oc) + ' · ' + esc(x.proveedorNombre) + '</div><div class="s">' + esc(x.fecha.split('-').reverse().join('/')) + ' · ' +
-      esc(x.condicion) + (x.medio ? ' · ' + esc(nomMedio(x.medio)) : '') + ' · ' + x.lineas + ' producto(s)</div></div><div class="r"><div class="amt">' + pesos(x.total) + '</div>' +
-      (debe ? '<span class="pill p-amb">Debe ' + pesos(x.total - x.pagado) + '</span>' : '<span class="pill p-grn">Pagada</span>') + '</div></button>';
-  }).join('') : '<div class="empty">No hay compras en esas fechas.</div>';
+  var r = CPL.r || { lista: [] }, l = r.lista, d = $('cpDesde').value, h = $('cpHasta').value, q = $('cpQ').value.trim();
+  var rango = d && h ? (d === h ? fechaCorta(d) : fechaCorta(d) + ' a ' + fechaCorta(h)) : d ? 'Desde ' + fechaCorta(d) : h ? 'Hasta ' + fechaCorta(h) : 'Todas las fechas';
+  var limpiar = d || h || q ? ' · <button class="lnk" id="cpLimpiar" type="button">Quitar filtros</button>' : '';
+  if (CPL.modo === 'compras') {
+    $('cpRes').innerHTML = '<p class="note">' + rango + ' · ' + r.n + ' compra(s) · ' + pesos(r.valor) + (r.debe ? ' · se debe ' + pesos(r.debe) : '') + (r.n > r.mostrados ? ' · se muestran las ' + r.mostrados + ' más recientes' : '') + limpiar + '</p>';
+    $('lCp').innerHTML = l.length ? l.map(function (x, i) {
+      var debe = x.pagado < x.total;
+      return '<button class="card" data-cpi="' + i + '"><div><div class="n">' + esc(x.oc) + ' · ' + esc(x.proveedorNombre) + '</div><div class="s">' + fechaCorta(x.fecha) + ' · ' +
+        esc(x.condicion) + (x.medio ? ' · ' + esc(nomMedio(x.medio)) : '') + ' · ' + x.lineas + ' producto(s)' + (x.factura ? ' · fact. ' + esc(x.factura) : '') + (x.pedido ? ' · ' + esc(x.pedido) : '') + '</div></div><div class="r"><div class="amt">' + pesos(x.total) + '</div>' +
+        (debe ? '<span class="pill p-amb">Debe ' + pesos(x.total - x.pagado) + '</span>' : '<span class="pill p-grn">Pagada</span>') + '</div></button>';
+    }).join('') : '<div class="empty">No hay compras' + (q ? ' con esa búsqueda.' : d || h ? ' en esas fechas.' : ' todavía.') + '</div>';
+  } else {
+    var pend = l.filter(function (x) { return x.estado === 'Borrador' || x.estado === 'Enviado'; }).length;
+    $('cpRes').innerHTML = '<p class="note">' + rango + ' · ' + l.length + ' pedido(s)' + (pend ? ' · ' + pend + ' pendiente(s) por recibir' : '') + limpiar + '</p>';
+    $('lCp').innerHTML = l.length ? l.map(function (x, i) {
+      return '<button class="card" data-pdi="' + i + '"><div><div class="n">' + esc(x.id) + ' · ' + esc(x.proveedorNombre) + '</div><div class="s">' + fechaCorta(x.fecha) + ' · ' + x.lineas.length + ' producto(s)' +
+        (x.entrega ? ' · entrega ' + fechaCorta(x.entrega) : '') + (x.oc ? ' · ' + esc(x.oc) : '') + '</div></div><div class="r"><div class="amt">' + pesos(x.total) + '</div>' + pillPedido(x.estado) + '</div></button>';
+    }).join('') : '<div class="empty">No hay pedidos' + (q ? ' con esa búsqueda.' : d || h ? ' en esas fechas.' : '. Crea uno con "Nuevo pedido".') + '</div>';
+  }
 }
 function verCompra(i) {
-  var x = (CPL.lista || [])[i]; if (!x) return; F = null;
-  abrirPanel(cabecera(x.oc, esc(x.proveedorNombre) + ' · ' + esc(x.fecha.split('-').reverse().join('/'))) +
+  var x = ((CPL.r || {}).lista || [])[i]; if (!x) return; F = null;
+  abrirPanel(cabecera(x.oc, esc(x.proveedorNombre) + ' · ' + fechaCorta(x.fecha)) +
     '<div class="box">' + x.detalle.map(function (d) { return '<div class="row"><span>' + esc(d.nombre) + '<br><span class="note">' + d.und + ' und</span></span><strong>' + pesos(d.costo) + '</strong></div>'; }).join('') +
     '<div class="row"><span><b>Total</b></span><strong>' + pesos(x.total) + '</strong></div><div class="row"><span>Pagado</span><strong>' + pesos(x.pagado) + '</strong></div></div>' +
-    '<p class="note">' + esc(x.condicion) + (x.factura ? ' · factura ' + esc(x.factura) : '') + (x.quien ? ' · registró ' + esc(x.quien) : '') + '</p>');
+    '<p class="note">' + esc(x.condicion) + (x.factura ? ' · factura ' + esc(x.factura) : '') + (x.pedido ? ' · pedido ' + esc(x.pedido) : '') + (x.quien ? ' · registró ' + esc(x.quien) : '') + '</p>');
 }
+/* ---------- Pedidos (órdenes de compra) ---------- */
+var PED = null;
+function provInfo(cod) { return (D.proveedoresInfo || []).filter(function (p) { return p.codigo === cod; })[0] || (D.proveedores || []).filter(function (p) { return p.codigo === cod; })[0] || {}; }
+function formPedido(p) {
+  var provs = (D.proveedoresInfo || D.proveedores || []).filter(function (x) { return x.estado !== 'Inactivo'; });
+  var pv = p ? p.proveedor : (provs[0] || {}).codigo;
+  F = { tipo: 'pedido', id: p ? p.id : '', lineas: p ? p.lineas.map(function (l) { return { producto: l.nombre, cant: l.cant }; }) : [{}] };
+  var h = cabecera(p ? 'Editar ' + p.id : 'Nuevo pedido', 'Orden de compra para enviar al proveedor. No cambia el inventario hasta que recibas la mercancía.', p ? '' : '');
+  h += campo('pdProv', 'Proveedor', '<select class="in" id="pdProv">' + opciones(provs.map(function (x) { return { v: x.codigo, t: x.nombre }; }), pv) + '</select>');
+  h += campo('pdEnt', 'Entrega esperada (opcional)', '<input class="in" id="pdEnt" type="date" min="' + D.hoy + '" value="' + esc(p && p.entrega || '') + '">');
+  h += '<button class="btn sec2 full" id="pdSug" type="button" style="margin:4px 0 10px">Sugerir lo que hay que pedir a este proveedor</button><div id="pdSugInfo"></div>';
+  h += '<div class="sec">Productos</div><div id="pdLineas"></div><button class="btn sec2 full" id="pdMas" type="button" style="margin-bottom:14px">+ Agregar producto</button>';
+  h += campo('pdNotas', 'Notas para el proveedor (opcional)', entrada('pdNotas', 'autocomplete="off" value="' + esc(p && p.notas || '') + '"'));
+  h += '<div id="pdTot"></div>' + pie(p ? 'Guardar cambios' : 'Guardar pedido');
+  abrirPanel(h);
+  pintarLineasPedido();
+}
+function pintarLineasPedido() {
+  $('pdLineas').innerHTML = F.lineas.map(function (l, i) {
+    return '<div class="line" data-pi="' + i + '"><div style="display:flex;gap:8px;align-items:center"><input class="in sm" data-pl="producto" list="dlProd" placeholder="Producto" autocomplete="off" value="' + esc(l.producto || '') + '" style="flex:1">' +
+      (F.lineas.length > 1 ? '<button class="mini red" data-pquitar="' + i + '" type="button" aria-label="Quitar">✕</button>' : '') + '</div>' +
+      '<div style="margin-top:8px"><label class="note">Cantidad <span data-pu></span></label><input class="in sm" data-pl="cant" inputmode="decimal" value="' + esc(l.cant || '') + '"></div><div class="info" data-pinfo></div></div>';
+  }).join('');
+  F.lineas.forEach(function (l, i) { infoLineaPedido(i); });
+}
+function infoLineaPedido(i) {
+  var l = F.lineas[i], el = document.querySelector('.line[data-pi="' + i + '"]'); if (!el) return;
+  var p = producto(l.producto), t = '';
+  el.querySelector('[data-pu]').textContent = p ? '(' + p.unidadCompra.toLowerCase() + (p.factor > 1 ? ' de ' + p.factor : '') + ')' : '';
+  if (l.producto && !p) t = '<span style="color:var(--red)">Elige un producto de la lista.</span>';
+  else if (p) t = 'Stock ' + p.stock + ' · mínimo ' + (p.stockMin || 0) + (l.cant > 0 ? ' · = ' + l.cant * p.factor + ' und · aprox. ' + pesos(l.cant * p.factor * p.costo) : '');
+  el.querySelector('[data-pinfo]').innerHTML = t;
+  var tot = F.lineas.reduce(function (s, x) { var q = producto(x.producto); return s + (q && x.cant > 0 ? x.cant * q.factor * q.costo : 0); }, 0);
+  $('pdTot').innerHTML = tot ? '<div class="row" style="font-size:16px"><span>Total aproximado (costo actual)</span><strong>' + pesos(tot) + '</strong></div>' : '';
+}
+function sugerirPedido() {
+  var pv = val('pdProv'), l = D.productos.filter(function (p) { return p.activo && p.proveedor === pv && p.categoria !== 'Envases' && p.stock <= (p.stockMin || 0); });
+  if (!l.length) { $('pdSugInfo').innerHTML = '<p class="note">Ningún producto de este proveedor está en el mínimo o agotado. (El proveedor de cada producto se define en Inventario › producto › Editar.)</p>'; return; }
+  var n = 0;
+  l.forEach(function (p) {
+    var falta = Math.max((p.stockMin || 0) * 2 - Math.max(p.stock, 0), p.factor, 1), cant = Math.max(1, Math.ceil(falta / (p.factor || 1)));
+    if (F.lineas.some(function (x) { return x.producto === p.nombre; })) return;
+    var vacia = F.lineas.filter(function (x) { return !x.producto; })[0];
+    if (vacia) { vacia.producto = p.nombre; vacia.cant = cant; } else F.lineas.push({ producto: p.nombre, cant: cant });
+    n++;
+  });
+  $('pdSugInfo').innerHTML = '<p class="note">Se agregaron ' + n + ' producto(s) en el mínimo o agotados, con cantidad para quedar en el doble del mínimo. Ajústalas si hace falta.</p>';
+  pintarLineasPedido();
+}
+function guardarPedidoF(btn) {
+  var bad = F.lineas.filter(function (l) { return l.producto && !producto(l.producto); })[0];
+  if (bad) { $('fErr').innerHTML = '<div class="err">"' + esc(bad.producto) + '" no está en la lista de productos.</div>'; return; }
+  var datos = { id: F.id, proveedor: val('pdProv'), entrega: val('pdEnt'), notas: val('pdNotas'),
+    lineas: F.lineas.filter(function (l) { return l.producto; }).map(function (l) { return { producto: l.producto, cant: l.cant }; }) };
+  $('fErr').innerHTML = ''; btn.disabled = true; btn.textContent = 'Guardando…'; F.guardando = true;
+  run('guardarPedido', [datos], function (d) { if (F) F.guardando = false; toast(d.msg); CPL.t = 0; if (vista === 'compras') pintarComprasV(true); verPedido(d.pedido); },
+    function (e) { if (F) F.guardando = false; btn.disabled = false; btn.textContent = 'Guardar pedido'; $('fErr').innerHTML = '<div class="err">No se guardó: ' + esc(msgErr(e)) + '</div>'; });
+}
+function unidadTxt(l) { var u = String(l.unidad || 'Unidad').toLowerCase(); return l.cant === 1 ? u : u + (/[aeiou]$/.test(u) ? 's' : 'es'); }
+function textoPedido(p) {
+  var L = ['*PEDIDO ' + p.id + ' · BEBLICCOM*', 'Fecha: ' + fechaCorta(p.fecha) + (p.entrega ? ' · Entrega: ' + fechaCorta(p.entrega) : ''), 'Proveedor: ' + p.proveedorNombre, ''];
+  p.lineas.forEach(function (l, i) { L.push((i + 1) + '. ' + l.nombre + ' — ' + l.cant + ' ' + unidadTxt(l) + (l.factor > 1 ? ' x' + l.factor : '')); });
+  if (p.notas) { L.push(''); L.push('Notas: ' + p.notas); }
+  L.push(''); L.push('Por favor confirmar disponibilidad, precio y fecha de entrega. Gracias.'); L.push('Bebliccom · Apartadó · WhatsApp 311 605 4569');
+  return L.join('\n');
+}
+function verPedido(p) {
+  PED = p; F = null;
+  var tel = String(p.telefono || '').replace(/[^0-9]/g, ''); if (tel.length === 10) tel = '57' + tel;
+  var abierto = p.estado === 'Borrador' || p.estado === 'Enviado';
+  var h = cabecera(p.id, esc(p.proveedorNombre) + ' · ' + fechaCorta(p.fecha)) + '<p style="margin:0 2px 10px">' + pillPedido(p.estado) + (p.oc ? ' <span class="note">Compra ' + esc(p.oc) + '</span>' : '') + '</p>';
+  h += '<div class="box">' + p.lineas.map(function (l) { return '<div class="row"><span>' + esc(l.nombre) + '<br><span class="note">' + l.cant + ' ' + esc(unidadTxt(l)) + (l.factor > 1 ? ' x' + l.factor + ' = ' + l.cant * l.factor + ' und' : '') + '</span></span><strong>' + pesos(l.subtotal) + '</strong></div>'; }).join('') +
+    '<div class="row"><span><b>Total aproximado</b></span><strong>' + pesos(p.total) + '</strong></div></div>';
+  h += '<p class="note">' + (p.entrega ? 'Entrega esperada ' + fechaCorta(p.entrega) + ' · ' : '') + (p.notas ? 'Notas: ' + esc(p.notas) + ' · ' : '') + 'Costos aproximados con el costo actual; no se envían al proveedor.</p>';
+  if (abierto) {
+    h += '<div class="accs">' +
+      '<a class="btn" id="pdWa" target="_blank" rel="noopener" href="https://wa.me/' + tel + '?text=' + encodeURIComponent(textoPedido(p)) + '">Enviar por WhatsApp' + (tel ? '' : ' (elegir chat)') + '</a>' +
+      '<button class="btn sec2" id="pdCopiar" type="button">Copiar texto</button><button class="btn sec2" id="pdPdf" type="button">Imprimir / PDF</button>' +
+      '<button class="btn sec2" id="pdEditar" type="button">Editar</button>' +
+      (p.estado === 'Borrador' ? '<button class="btn sec2" id="pdEnviado" type="button">Marcar como enviado</button>' : '') + '</div>';
+    h += '<button class="btn full" id="pdRecibir" type="button" style="margin-top:4px">Llegó la mercancía: registrar compra</button>';
+    h += '<button class="btn sec2 full" id="pdAnular" type="button" style="margin-top:8px;color:var(--red)">Anular pedido</button><div id="fErr"></div>';
+  } else h += '<div class="accs"><button class="btn sec2" id="pdCopiar" type="button">Copiar texto</button><button class="btn sec2" id="pdPdf" type="button">Imprimir / PDF</button></div>';
+  abrirPanel(h);
+}
+function imprimirPedido(p) {
+  var w = window.open('', '_blank'); if (!w) { toast('Permite las ventanas emergentes para imprimir.'); return; }
+  var filas = p.lineas.map(function (l, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(l.codigo) + '</td><td>' + esc(l.nombre) + '</td><td class="n">' + l.cant + '</td><td>' + esc(l.unidad) + (l.factor > 1 ? ' x' + l.factor : '') + '</td><td class="n">' + l.cant * l.factor + '</td></tr>'; }).join('');
+  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Pedido ' + esc(p.id) + ' · Bebliccom</title><style>body{font-family:Arial,sans-serif;color:#2B2B2B;margin:32px;font-size:13px}h1{font-size:22px;margin:0}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #D4AF37;padding-bottom:12px;margin-bottom:16px}.logo{font-size:26px;font-weight:700}table{width:100%;border-collapse:collapse;margin-top:12px}th{background:#2B2B2B;color:#F7F1E3;text-align:left;padding:7px;font-size:12px}td{border-bottom:1px solid #ddd;padding:7px}.n{text-align:right}.meta td{border:0;padding:2px 12px 2px 0}.pie{margin-top:28px;font-size:12px;color:#555}@media print{body{margin:12mm}}</style></head><body>' +
+    '<div class="top"><div><div class="logo">bebliccom</div><div>Bebidas, licores y comestibles · Apartadó</div><div>WhatsApp 311 605 4569 · bebliccom@gmail.com</div></div><div style="text-align:right"><h1>ORDEN DE PEDIDO</h1><div style="font-size:16px;font-weight:700">' + esc(p.id) + '</div></div></div>' +
+    '<table class="meta"><tr><td><b>Proveedor:</b> ' + esc(p.proveedorNombre) + '</td><td><b>Fecha:</b> ' + fechaCorta(p.fecha) + '</td></tr><tr><td><b>Contacto:</b> ' + esc(p.contacto || '') + (p.telefono ? ' · ' + esc(p.telefono) : '') + '</td><td><b>Entrega:</b> ' + (p.entrega ? fechaCorta(p.entrega) : 'por confirmar') + '</td></tr></table>' +
+    '<table><thead><tr><th>#</th><th>Código</th><th>Producto</th><th class="n">Cant.</th><th>Presentación</th><th class="n">Unidades</th></tr></thead><tbody>' + filas + '</tbody></table>' +
+    (p.notas ? '<p><b>Notas:</b> ' + esc(p.notas) + '</p>' : '') + '<p class="pie">Por favor confirmar disponibilidad, precio y fecha de entrega. Elaboró: ' + esc(p.quien || '') + '</p></body></html>');
+  w.document.close(); setTimeout(function () { w.focus(); w.print(); }, 300);
+}
+function recibirPedidoV(p) {
+  formCompra();
+  F.pedido = p.id;
+  $('cpProv').value = p.proveedor;
+  F.lineas = p.lineas.map(function (l) { return { producto: l.nombre, cantidad: l.cant, costoTotal: l.subtotal }; });
+  if ($('shTitle')) $('shTitle').textContent = 'Recibir ' + p.id;
+  $('cpLineas').insertAdjacentHTML('beforebegin', '<p class="note" style="margin:0 2px 10px">Cargado desde el pedido ' + esc(p.id) + '. Ajusta cantidades y costos a lo que realmente llegó y a la factura.</p>');
+  pintarLineas();
+}
+function cambiarEstadoPedido(btn, est) {
+  btn.disabled = true;
+  run('estadoPedido', [PED.id, est], function (d) { toast(d.msg); CPL.t = 0; if (vista === 'compras') pintarComprasV(true); verPedido(d.pedido); },
+    function (e) { btn.disabled = false; $('fErr').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+}
+document.addEventListener('click', function (e) {
+  var t = e.target, b;
+  if ((b = t.closest('[data-cpmodo]'))) { CPL.modo = b.getAttribute('data-cpmodo'); pintarComprasV(true); return; }
+  if ((b = t.closest('[data-pdi]'))) { verPedido(CPL.r.lista[Number(b.getAttribute('data-pdi'))]); return; }
+  if (t.id === 'cpLimpiar') { $('cpDesde').value = ''; $('cpHasta').value = ''; $('cpQ').value = ''; pintarComprasV(true); return; }
+  if (t.id === 'pdSug') { sugerirPedido(); return; }
+  if (t.id === 'pdMas') { F.lineas.push({}); pintarLineasPedido(); var ls = document.querySelectorAll('.line [data-pl="producto"]'); ls[ls.length - 1].focus(); return; }
+  if ((b = t.closest('[data-pquitar]'))) { F.lineas.splice(Number(b.getAttribute('data-pquitar')), 1); pintarLineasPedido(); return; }
+  if (t.id === 'pdCopiar') { var tx = textoPedido(PED); (navigator.clipboard ? navigator.clipboard.writeText(tx) : Promise.reject()).then(function () { toast('Texto del pedido copiado.'); }, function () { prompt('Copia el texto:', tx); }); return; }
+  if (t.id === 'pdPdf') { imprimirPedido(PED); return; }
+  if (t.id === 'pdEditar') { formPedido(PED); return; }
+  if (t.id === 'pdEnviado') { cambiarEstadoPedido(t, 'Enviado'); return; }
+  if (t.id === 'pdAnular') { if (confirm('¿Anular el pedido ' + PED.id + '?')) cambiarEstadoPedido(t, 'Anulado'); return; }
+  if (t.id === 'pdRecibir') { recibirPedidoV(PED); return; }
+  if (t.id === 'pdWa' && PED && PED.estado === 'Borrador') { var p0 = PED; setTimeout(function () { run('estadoPedido', [p0.id, 'Enviado'], function (d) { CPL.t = 0; if (PED && PED.id === p0.id && !F) verPedido(d.pedido); }, function () {}); }, 400); }
+});
+document.addEventListener('input', function (e) {
+  var t = e.target;
+  if (t.id === 'cpQ') { clearTimeout(CPL.tm); CPL.tm = setTimeout(function () { pintarComprasV(true); }, 350); return; }
+  var ln = t.closest && t.closest('.line[data-pi]'); if (!ln || !F || F.tipo !== 'pedido') return;
+  var i = Number(ln.getAttribute('data-pi')), k = t.getAttribute('data-pl');
+  F.lineas[i][k] = k === 'cant' ? Number(String(t.value).replace(',', '.')) || 0 : t.value;
+  infoLineaPedido(i);
+});
 /* Proveedores */
 function listaProveedores() {
   F = null;
@@ -1948,7 +2109,7 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('change', function (e) {
   if (e.target.id === 'vnDesde' || e.target.id === 'vnHasta') pintarVentasV(true);
-  if (e.target.id === 'cpDesde' || e.target.id === 'cpHasta') { CPL.k = ''; pintarComprasV(); }
+  if (e.target.id === 'cpDesde' || e.target.id === 'cpHasta') pintarComprasV(true);
 });
 document.addEventListener('input', function (e) { if (e.target.id === 'vnQ') { clearTimeout(VN.tm); VN.tm = setTimeout(function () { pintarVentasV(true); }, 350); } });
 /* ================= Estado del negocio ================= */
