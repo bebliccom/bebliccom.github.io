@@ -885,7 +885,9 @@ function pintarInventario() {
   var cuenta = function (f) { return ps.filter(f).length; };
   var pedir = function (p) { return p.estadoStock === 'Pedir'; }, ago = function (p) { return p.estadoStock === 'Agotado'; };
   var venc = function (p) { return p.estadoVenc === 'Por vencer' || p.estadoVenc === 'Vencido'; }, neg = function (p) { return p.stock < 0; };
+  var transito = function (p) { return transitoDe(p.codigo) > 0; };
   var filtros = [['todos', 'Todos'], ['pedir', 'Pedir (' + cuenta(pedir) + ')'], ['agotado', 'Agotados (' + cuenta(ago) + ')'], ['vence', 'Por vencer (' + cuenta(venc) + ')']];
+  if (cuenta(transito)) filtros.push(['transito', 'En camino (' + cuenta(transito) + ')']);
   if (cuenta(neg)) filtros.push(['neg', 'Revisar (' + cuenta(neg) + ')']);
   $('fInv').innerHTML = filtros.map(function (f) { return '<button class="chip" data-f="' + f[0] + '" aria-pressed="' + (fInv === f[0]) + '">' + f[1] + '</button>'; }).join('');
   var q = norm($('qInv').value);
@@ -900,6 +902,7 @@ function pintarInventario() {
     if (fInv === 'agotado' && !ago(p)) return false;
     if (fInv === 'vence' && !venc(p)) return false;
     if (fInv === 'neg' && !neg(p)) return false;
+    if (fInv === 'transito' && !transito(p)) return false;
     return !q || norm(p.nombre + ' ' + p.codigo + ' ' + p.categoria).indexOf(q) >= 0;
   }).sort(function (a, b) { return (a.categoria || 'Sin categoría').localeCompare(b.categoria || 'Sin categoría') || a.nombre.localeCompare(b.nombre); });
   var catAnt = null;
@@ -912,7 +915,7 @@ function pintarInventario() {
 function tarjetaProd(p) {
     var pill = p.stock < 0 ? '<span class="pill p-red">Revisar</span>' : p.estadoStock === 'Agotado' ? '<span class="pill p-red">Agotado</span>' : p.estadoStock === 'Pedir' ? '<span class="pill p-amb">Pedir</span>' : '<span class="pill p-grn">OK</span>';
     var v = p.estadoVenc === 'Vencido' ? ' · <strong style="color:var(--red)">Vencido</strong>' : p.estadoVenc === 'Por vencer' ? ' · <strong style="color:var(--amb)">vence ' + esc(p.vence) + '</strong>' : '';
-    return '<button class="card" data-prod="' + esc(p.nombre) + '"><div><div class="n">' + esc(p.nombre) + '</div><div class="s">' + esc(p.codigo) + ' · ' + pesos(p.precio) + v + '</div></div><div class="r"><div class="amt">' + p.stock + '</div>' + pill + '</div></button>';
+    return '<button class="card" data-prod="' + esc(p.nombre) + '"><div><div class="n">' + esc(p.nombre) + '</div><div class="s">' + esc(p.codigo) + ' · ' + pesos(p.precio) + v + (transitoDe(p.codigo) ? ' · <strong style="color:#8A6D12">🚚 ' + transitoDe(p.codigo) + ' en camino</strong>' : '') + '</div></div><div class="r"><div class="amt">' + p.stock + '</div>' + pill + '</div></button>';
 }
 function abrirProducto(nombre) {
   var p = producto(nombre); if (!p) return;
@@ -921,6 +924,9 @@ function abrirProducto(nombre) {
   var h = cabecera(p.nombre, esc(p.codigo) + ' · ' + esc(p.categoria || ''));
   h += '<div class="kpis"><div class="kpi dark"><div class="k">Stock</div><div class="v">' + p.stock + '</div></div><div class="kpi"><div class="k">Precio</div><div class="v">' + pesos(p.precio) + '</div></div>' +
     (admin() ? '<div class="kpi"><div class="k">Costo</div><div class="v">' + pesos(p.costo) + '</div></div><div class="kpi"><div class="k">Margen</div><div class="v">' + Math.round(margen * 100) + '%</div></div>' : '') + '</div>';
+  var tr = (D.transito || {})[p.codigo];
+  if (tr && tr.u) h += '<div class="turno" style="margin:0 0 12px"><h3>🚚 En camino: ' + tr.u + (tr.u === 1 ? ' unidad' : ' unidades') + '</h3><div class="note">' + tr.pedidos.map(function (x) { return esc(x.id) + ' · ' + esc(x.proveedor) + ' · ' + x.u + ' und' + (x.entrega ? ' · llega ' + fechaCorta(x.entrega) : ''); }).join('<br>') +
+    '</div><div class="note" style="margin-top:4px">Con lo que viene quedaría en ' + (p.stock + tr.u) + ' unidades. Se suma al stock cuando se registra la compra.</div></div>';
   if (p.vence) h += '<p class="note">Próximo vencimiento: ' + esc(p.vence) + (p.estadoVenc ? ' (' + esc(p.estadoVenc) + ')' : '') + '</p>';
   h += '<p class="note">Código de barras: ' + (p.barras ? '<b>' + esc(p.barras) + '</b>' : 'sin registrar') + '</p>';
   if (admin()) h += '<p class="note">Página de pedidos: ' + (p.nombreWeb && p.categoriaWeb ? '<b>' + esc(p.nombreWeb) + '</b> en ' + esc(p.categoriaWeb) : 'no se muestra') + (p.activo ? '' : ' · <b style="color:var(--red)">Inactivo</b>') + '</p>';
@@ -1890,17 +1896,17 @@ function infoLineaPedido(i) {
   var p = producto(l.producto), t = '';
   el.querySelector('[data-pu]').textContent = p ? '(' + p.unidadCompra.toLowerCase() + (p.factor > 1 ? ' de ' + p.factor : '') + ')' : '';
   if (l.producto && !p) t = '<span style="color:var(--red)">Elige un producto de la lista.</span>';
-  else if (p) t = 'Stock ' + p.stock + ' · mínimo ' + (p.stockMin || 0) + (l.cant > 0 ? ' · = ' + l.cant * p.factor + ' und · aprox. ' + pesos(l.cant * p.factor * p.costo) : '');
+  else if (p) t = 'Stock ' + p.stock + (transitoDe(p.codigo) ? ' · en camino ' + transitoDe(p.codigo) : '') + ' · mínimo ' + (p.stockMin || 0) + (l.cant > 0 ? ' · = ' + l.cant * p.factor + ' und · aprox. ' + pesos(l.cant * p.factor * p.costo) : '');
   el.querySelector('[data-pinfo]').innerHTML = t;
   var tot = F.lineas.reduce(function (s, x) { var q = producto(x.producto); return s + (q && x.cant > 0 ? x.cant * q.factor * q.costo : 0); }, 0);
   $('pdTot').innerHTML = tot ? '<div class="row" style="font-size:16px"><span>Total aproximado (costo actual)</span><strong>' + pesos(tot) + '</strong></div>' : '';
 }
 function sugerirPedido() {
-  var pv = val('pdProv'), l = D.productos.filter(function (p) { return p.activo && p.proveedor === pv && p.categoria !== 'Envases' && p.stock <= (p.stockMin || 0); });
-  if (!l.length) { $('pdSugInfo').innerHTML = '<p class="note">Ningún producto de este proveedor está en el mínimo o agotado. (El proveedor de cada producto se define en Inventario › producto › Editar.)</p>'; return; }
+  var pv = val('pdProv'), l = D.productos.filter(function (p) { return p.activo && p.proveedor === pv && p.categoria !== 'Envases' && p.stock + transitoDe(p.codigo) <= (p.stockMin || 0); });
+  if (!l.length) { $('pdSugInfo').innerHTML = '<p class="note">Ningún producto de este proveedor está en el mínimo o agotado (contando lo que ya viene en camino). (El proveedor de cada producto se define en Inventario › producto › Editar.)</p>'; return; }
   var n = 0;
   l.forEach(function (p) {
-    var falta = Math.max((p.stockMin || 0) * 2 - Math.max(p.stock, 0), p.factor, 1), cant = Math.max(1, Math.ceil(falta / (p.factor || 1)));
+    var falta = Math.max((p.stockMin || 0) * 2 - Math.max(p.stock, 0) - transitoDe(p.codigo), p.factor, 1), cant = Math.max(1, Math.ceil(falta / (p.factor || 1)));
     if (F.lineas.some(function (x) { return x.producto === p.nombre; })) return;
     var vacia = F.lineas.filter(function (x) { return !x.producto; })[0];
     if (vacia) { vacia.producto = p.nombre; vacia.cant = cant; } else F.lineas.push({ producto: p.nombre, cant: cant });
@@ -2229,7 +2235,7 @@ function dibujarEstado() {
     '<p class="note" style="margin:0 2px 8px">Al ' + esc(fechaCorta(r.momento.slice(0, 10))) + ' a las ' + esc(r.momento.slice(11)) + ' · <button class="lnk" id="enAct" type="button">Actualizar</button></p>' +
     '<div class="kpis">' + k('Unidades en inventario', Number(i.unidades).toLocaleString('es-CO'), true) + k('Productos activos', i.productos) +
       k('Inventario a costo', pesos(i.valorCosto)) + k('Inventario a precio de venta', pesos(i.valorVenta)) +
-      k('Agotados', i.agotados) + k('Por pedir', i.pedir) + (i.revisar ? k('Stock negativo (revisar)', i.revisar) : '') + '</div>' +
+      k('Agotados', i.agotados) + k('Por pedir', i.pedir) + (i.transito ? k('En camino (pedidos enviados)', Number(i.transito).toLocaleString('es-CO') + ' und · ' + pesos(i.transitoCosto)) : '') + (i.revisar ? k('Stock negativo (revisar)', i.revisar) : '') + '</div>' +
     '<div class="kpis">' + k('Te deben los clientes', pesos(c.total)) + k('Clientes con deuda', c.clientes) + (c.mora ? k('En mora', pesos(c.mora)) : '') +
       k('Debes a proveedores', pesos(r.porPagar)) + '</div>' +
     '<div class="kpis">' + k('Efectivo', pesos(d.efectivo)) + k('Nequi', pesos(d.nequi)) + k('Total disponible', pesos(d.total), true) + '</div>' +
@@ -2309,14 +2315,14 @@ function hojasExport(x) {
   var e = x.estado, i = e.inventario, c = e.cartera, d = e.dinero, m = e.mes;
   var res = [['Generado', fechaCorta(e.momento.slice(0, 10)) + ' ' + e.momento.slice(11)], ['Periodo del libro', fechaCorta(x.desde) + ' a ' + fechaCorta(x.hasta)],
     ['Unidades en inventario', i.unidades, 'n'], ['Productos activos', i.productos, 'n'], ['Inventario a costo', i.valorCosto, '$'], ['Inventario a precio de venta', i.valorVenta, '$'],
-    ['Productos agotados', i.agotados, 'n'], ['Productos por pedir', i.pedir, 'n'], ['Te deben los clientes', c.total, '$'], ['Clientes con deuda', c.clientes, 'n'],
+    ['Productos agotados', i.agotados, 'n'], ['Productos por pedir', i.pedir, 'n'], ['Unidades en camino (pedidos enviados)', i.transito || 0, 'n'], ['En camino a costo', i.transitoCosto || 0, '$'], ['Te deben los clientes', c.total, '$'], ['Clientes con deuda', c.clientes, 'n'],
     ['Cartera en mora', c.mora, '$'], ['Debes a proveedores', e.porPagar, '$'], ['Efectivo', d.efectivo, '$'], ['Nequi', d.nequi, '$'], ['Total disponible', d.total, '$'],
     ['Ventas de hoy', e.ventasHoy.ventas, '$'], ['Ventas del mes', m.ventas, '$'], ['Costo de lo vendido (mes)', m.costo, '$'], ['Gastos del mes', m.gastos, '$'], ['Ganancia del mes', m.ganancia, '$']]
     .map(function (r) { return { a: r[0], b: r[1], _t: r[2] || 't' }; });
   return [{ nombre: 'Resumen', cols: [['Dato', 'a', 't', 32], ['Valor', 'b', 'x', 24]], filas: res },
     { nombre: 'Inventario', cols: [['Código', 'codigo', 't', 10], ['Producto', 'nombre', 't', 34], ['Categoría', 'categoria', 't', 14], ['Unidades', 'stock', 'n', 10], ['Mínimo', 'minimo', 'n', 9], ['Estado', 'estado', 't', 10],
-      ['Costo unitario', 'costo', '$', 14], ['Precio', 'precio', '$', 12], ['Valor a costo', 'valorCosto', '$', 15], ['Valor a precio', 'valorVenta', '$', 15], ['Próximo vencimiento', 'vence', 'f', 14], ['Activo', 'activo', 't', 8]],
-      filas: x.inventario, total: ['stock', 'valorCosto', 'valorVenta'] },
+      ['Costo unitario', 'costo', '$', 14], ['Precio', 'precio', '$', 12], ['Valor a costo', 'valorCosto', '$', 15], ['Valor a precio', 'valorVenta', '$', 15], ['Próximo vencimiento', 'vence', 'f', 14], ['Activo', 'activo', 't', 8], ['En tránsito', 'transito', 'n', 11]],
+      filas: x.inventario, total: ['stock', 'valorCosto', 'valorVenta', 'transito'] },
     { nombre: 'Ventas', cols: [['Recibo', 'numero', 't', 10], ['Fecha', 'fecha', 'f', 12], ['Hora', 'hora', 't', 7], ['Cliente', 'cliente', 't', 24], ['Documento', 'documento', 't', 13], ['Vendedor', 'vendedor', 't', 14],
       ['Canal', 'canal', 't', 10], ['Medio de pago', 'medio', 't', 22], ['Total', 'total', '$', 12], ['Devuelto', 'devuelto', '$', 11], ['Estado', 'estado', 't', 10]], filas: x.ventas, total: ['total', 'devuelto'] },
     { nombre: 'Detalle ventas', cols: [['Recibo', 'numero', 't', 10], ['Fecha', 'fecha', 'f', 12], ['Código', 'codigo', 't', 10], ['Producto', 'producto', 't', 34], ['Cantidad', 'cant', 'n', 9], ['Precio', 'precio', '$', 11],
@@ -2383,6 +2389,7 @@ document.addEventListener('click', function (e) {
   if (e.target.id === 'tkHist' && TICKET) { e.stopPropagation(); verHistorialTicket(TICKET.id); return; }
   if (e.target.id === 'rcHist' && RC) { e.stopPropagation(); verHistorialTicket(RC.numero); }
 }, true);
+function transitoDe(cod) { var t = (D && D.transito || {})[cod]; return t ? Number(t.u) || 0 : 0; }
 /* Regla del negocio: precio sugerido = costo / 0,75 (redondeado a la centena). */
 function sugerencia() {
   var c = soloNum(val('pdCos')), pr = soloNum(val('pdPre')), el = $('pdSug'); if (!el) return;
