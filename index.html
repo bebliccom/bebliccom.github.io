@@ -348,7 +348,7 @@ var RPC = {
   guardarFoto: ['guardar_foto', ['p_codigo', 'p_imagen']],
   iniciarTurno: ['iniciar_turno', ['t']], saldoGeneral: ['saldo_general', []], canjearPremio: ['canjear_premio', ['c']],
   guardarProveedor: ['guardar_proveedor', ['p']], guardarCategoria: ['guardar_categoria', ['p_actual', 'p_nuevo']],
-  listarCompras: ['listar_compras', ['p_desde', 'p_hasta']], listarRecibos: ['listar_recibos', ['p_desde', 'p_hasta', 'p_q']], buscarCompras: ['buscar_compras', ['p_desde', 'p_hasta', 'p_q']], listarPedidos: ['listar_pedidos', ['p_desde', 'p_hasta', 'p_q']],
+  listarCompras: ['listar_compras', ['p_desde', 'p_hasta']], listarRecibos: ['listar_recibos', ['p_desde', 'p_hasta', 'p_q']], historialTicket: ['historial_ticket', ['p_ref']], buscarCompras: ['buscar_compras', ['p_desde', 'p_hasta', 'p_q']], listarPedidos: ['listar_pedidos', ['p_desde', 'p_hasta', 'p_q']],
   guardarPedido: ['guardar_pedido', ['p']], estadoPedido: ['estado_pedido', ['p_id', 'p_estado']], recibirPedido: ['recibir_pedido', ['p_id', 'p_oc']], estadoNegocio: ['estado_negocio', []], exportarDatos: ['exportar_datos', ['p_desde', 'p_hasta']]
 };
 /* Llama al servidor. Si la sesión venció, vuelve a pedir el PIN. Sin internet, el error dice "sin conexión". */
@@ -1067,7 +1067,7 @@ document.addEventListener('click', function (e) {
   if ((b = t.closest('[data-volver]'))) {
     if (F && F.guardando) return;
     var v = b.getAttribute('data-volver');
-    if (v === '__prov') listaProveedores(); else if (v === '__cat') listaCategorias(); else if (grupo(v)) abrirCliente(v); else if (producto(v)) abrirProducto(v); else cerrarSheet();
+    if (v === '__tks') listaTickets(); else if (v === '__prov') listaProveedores(); else if (v === '__cat') listaCategorias(); else if (grupo(v)) abrirCliente(v); else if (producto(v)) abrirProducto(v); else cerrarSheet();
     return;
   }
   if ((b = t.closest('[data-editcli]'))) { formCliente(b.getAttribute('data-editcli')); return; }
@@ -1298,7 +1298,7 @@ function iniciales(n) {
 function pintarVender() {
   var nt = (D.tickets || []).length;
   $('btnTickets').textContent = 'Tickets abiertos' + (nt ? ' (' + nt + ')' : '');
-  $('tkBan').innerHTML = TICKET ? '<div class="tkb"><span>Ticket <b>' + esc(TICKET.nombre) + '</b> · agrega productos y toca Guardar o Cobrar</span><button class="mini" id="tkSoltar">Soltar</button></div>' : '';
+  $('tkBan').innerHTML = TICKET ? '<div class="tkb"><span>Ticket <b>' + esc(TICKET.nombre) + '</b> · agrega productos y toca Guardar o Cobrar</span><span style="display:flex;gap:6px"><button class="mini" id="tkHist">Historial</button><button class="mini" id="tkSoltar">Soltar</button></span></div>' : '';
   var ps = D.productos.filter(function (p) { return p.activo && p.precio > 0; });
   /* Filtros de Venta: solo categorías. Tocar una la activa; tocarla otra vez muestra todo.
      Envases y demás van en "Otros". */
@@ -2327,6 +2327,8 @@ function hojasExport(x) {
       ['Total', 'total', '$', 12], ['Pagado', 'pagado', '$', 12], ['Debe', 'debe', '$', 12]], filas: x.compras, total: ['total', 'pagado', 'debe'] },
     { nombre: 'Gastos', cols: [['Fecha', 'fecha', 'f', 12], ['Categoría', 'categoria', 't', 16], ['Concepto', 'concepto', 't', 30], ['Beneficiario', 'beneficiario', 't', 20], ['Medio', 'medio', 't', 14], ['Valor', 'valor', '$', 12], ['Registró', 'quien', 't', 14]], filas: x.gastos, total: ['valor'] },
     { nombre: 'Ajustes', cols: [['Ajuste', 'id', 't', 10], ['Fecha', 'fecha', 'f', 12], ['Tipo', 'tipo', 't', 20], ['Motivo', 'motivo', 't', 20], ['Código', 'codigo', 't', 10], ['Producto', 'producto', 't', 30], ['Cantidad', 'cantidad', 'n', 10], ['Valor a costo', 'valor', '$', 14], ['Responsable', 'responsable', 't', 14]], filas: x.ajustes, total: ['cantidad', 'valor'] },
+    { nombre: 'Movimientos tickets', cols: [['Fecha', 'fecha', 'f', 12], ['Hora', 'hora', 't', 7], ['Ticket', 'ticket', 't', 10], ['Nombre', 'nombre', 't', 18], ['Usuario', 'quien', 't', 14],
+      ['Acción', 'accion', 't', 10], ['Código', 'codigo', 't', 10], ['Producto', 'producto', 't', 30], ['Cantidad', 'cantidad', 'n', 9], ['Valor a precio', 'valor', '$', 13], ['Detalle', 'detalle', 't', 28], ['Recibo', 'recibo', 't', 10]], filas: x.ticketMovs || [] },
     { nombre: 'Caja', cols: [['Fecha', 'fecha', 'f', 12], ['Base', 'base', '$', 12], ['Retiros', 'retiros', '$', 12], ['Esperado', 'esperado', '$', 12], ['Contado', 'contado', '$', 12], ['Diferencia', 'diferencia', '$', 12], ['Responsable', 'responsable', 't', 14], ['Notas', 'notas', 't', 30]], filas: x.caja, total: ['diferencia'] }];
 }
 function descargarExcel(btn) {
@@ -2348,6 +2350,39 @@ document.addEventListener('click', function (e) {
   if (e.target.id === 'xlOk') descargarExcel(e.target);
   if (e.target.id === 'enAct') pintarEstado(true);
 });
+/* ================= Historial de tickets ================= */
+function verHistorialTicket(ref, volver) {
+  var cuerpo = '<div class="load" style="padding:24px 0"><div class="spin"></div></div>';
+  abrirPanel(cabecera('Historial del ticket', '', volver || '') + '<div id="thCuerpo">' + cuerpo + '</div>');
+  run('historialTicket', [ref], function (r) {
+    if (!$('thCuerpo')) return;
+    if (!r.ticket) { $('thCuerpo').innerHTML = '<div class="empty">Esta venta no salió de un ticket abierto: se cobró directo.</div>'; return; }
+    var t = r.ticket, quita = r.movs.filter(function (m) { return m.accion === 'Quitó'; }).length, ult = '';
+    var txt = function (m) {
+      if (m.accion === 'Abrió') return 'abrió el ticket <b>' + esc(m.detalle) + '</b>';
+      if (m.accion === 'Agregó') return 'agregó <b>' + m.cantidad + ' × ' + esc(m.producto) + '</b>';
+      if (m.accion === 'Quitó') return '<span style="color:var(--red)">quitó <b>' + m.cantidad + ' × ' + esc(m.producto) + '</b></span>';
+      if (m.accion === 'Renombró') return 'cambió el nombre: ' + esc(m.detalle);
+      if (m.accion === 'Cliente') return 'puso el cliente ' + esc(m.detalle);
+      if (m.accion === 'Cobró') return '<b>cobró</b> ' + esc(m.detalle);
+      if (m.accion === 'Canceló') return '<span style="color:var(--red)"><b>canceló</b> · ' + esc(m.detalle) + '</span>';
+      return esc(m.accion);
+    };
+    $('thCuerpo').innerHTML = '<p class="note" style="margin:0 2px 10px">' + esc(t.id) + ' · <b>' + esc(t.nombre) + '</b> · ' + esc(t.estado) + (t.recibo ? ' · recibo ' + esc(t.recibo) : '') +
+      ' · abierto por ' + esc(t.quien) + '</p>' + (quita ? '<p class="note" style="margin:0 2px 10px;color:var(--red)">' + quita + ' movimiento(s) de productos quitados.</p>' : '') +
+      '<div class="box">' + (r.movs.length ? r.movs.map(function (m) {
+        var sep = m.fecha !== ult ? (ult ? '<div class="sec" style="margin:8px 0 4px">' + fechaCorta(m.fecha) + '</div>' : '') : ''; ult = m.fecha;
+        return sep + '<div class="row" style="align-items:flex-start"><span><span class="note">' + esc(m.hora) + ' · ' + esc(m.quien) + '</span><br>' + txt(m) + '</span></div>';
+      }).join('') : '<div class="empty">Sin movimientos registrados (el historial empieza a contar desde hoy).</div>') + '</div>' +
+      '<p class="note">El historial lo anota la app sola y no se puede modificar.</p>';
+  }, function (e) { if ($('thCuerpo')) $('thCuerpo').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-tkh]');
+  if (b) { e.stopPropagation(); e.preventDefault(); verHistorialTicket(b.getAttribute('data-tkh'), '__tks'); return; }
+  if (e.target.id === 'tkHist' && TICKET) { e.stopPropagation(); verHistorialTicket(TICKET.id); return; }
+  if (e.target.id === 'rcHist' && RC) { e.stopPropagation(); verHistorialTicket(RC.numero); }
+}, true);
 /* Regla del negocio: precio sugerido = costo / 0,75 (redondeado a la centena). */
 function sugerencia() {
   var c = soloNum(val('pdCos')), pr = soloNum(val('pdPre')), el = $('pdSug'); if (!el) return;
@@ -2522,7 +2557,7 @@ function pintarTickets(cargando) {
   el.innerHTML = (l.length ? '<p class="note">' + l.length + (l.length === 1 ? ' ticket' : ' tickets') + ' · ' + pesos(tot) + ' por cobrar' + (cargando ? ' · actualizando…' : '') + '</p><div class="list">' + l.map(function (t) {
     var n = t.lineas.reduce(function (s, x) { return s + x.cantidad; }, 0), cli = nombreCliente(t.cliente);
     var hora = String(t.abierto).split(' ').slice(1).join(' ');
-    return '<button class="card" data-tk="' + esc(t.id) + '"><div><div class="n">' + esc(t.nombre) + '</div><div class="s">' + (cli && cli !== t.nombre ? esc(cli) + ' · ' : '') + n + (n === 1 ? ' producto' : ' productos') + ' · desde ' + esc(hora) + (admin() ? ' · ' + esc(t.quien) : '') + '</div></div><div class="r"><div class="amt">' + pesos(t.total) + '</div>' + (TICKET && TICKET.id === t.id ? '<span class="pill p-amb">Abierto aquí</span>' : '') + '</div></button>';
+    return '<button class="card" data-tk="' + esc(t.id) + '"><div><div class="n">' + esc(t.nombre) + '</div><div class="s">' + (cli && cli !== t.nombre ? esc(cli) + ' · ' : '') + n + (n === 1 ? ' producto' : ' productos') + ' · desde ' + esc(hora) + (admin() ? ' · ' + esc(t.quien) : '') + ' · <span class="lnk" data-tkh="' + esc(t.id) + '">historial</span></div></div><div class="r"><div class="amt">' + pesos(t.total) + '</div>' + (TICKET && TICKET.id === t.id ? '<span class="pill p-amb">Abierto aquí</span>' : '') + '</div></button>';
   }).join('') + '</div>' : '<div class="empty">' + (cargando ? 'Buscando tickets…' : 'No hay tickets abiertos.') + '</div>') +
     '<p class="note" style="margin-top:14px">Para abrir uno nuevo: agrega los productos al carrito, toca Cobrar y luego <b>Guardar como ticket abierto</b>.</p>';
 }
@@ -2711,6 +2746,7 @@ function mostrarRecibo(r) {
     '<div class="acts"><button class="btn" id="rcShare" disabled>Preparando recibo…</button>' +
     '<a class="btn sec2" target="_blank" rel="noopener" href="https://wa.me/' + tel + '?text=' + encodeURIComponent(textoRecibo(r)) + '">Enviar texto por WhatsApp' + (tel ? '' : ' (elegir chat)') + '</a></div>' +
     (admin() && r.numero && !r.anulado ? '<div id="rcAnul" class="acts">' + (r.lineas.some(function (l) { return l.cant - (l.devuelto || 0) > 0; }) ? '<button class="mini" id="rcDevolver">Devolver productos</button>' : '') + '<button class="mini red" id="rcAnular">Anular esta venta</button></div>' : '') +
+    (admin() && r.numero ? '<button class="mini" id="rcHist" style="margin-top:10px">Historial del ticket</button>' : '') +
     '<button class="btn sec2 full" data-close style="margin-top:12px">Listo · nueva venta</button>';
   abrirPanel(h);
   prepararImagenRecibo(r);
