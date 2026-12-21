@@ -122,6 +122,11 @@ nav.tabs button{font-size:11px}
 .cnt input{width:84px;height:46px;border-radius:12px;border:1.5px solid #D9CFB8;text-align:center;font-size:18px;font-weight:700;color:var(--g);background:var(--m)}
 .cnt input.ok{border-color:#9BC9A9;background:var(--grnbg)}
 .cnt input.bad{border-color:#E8B4AF;background:var(--redbg)}
+.cnt{flex-wrap:wrap}
+.ctl{flex-basis:100%;display:flex;flex-direction:column;gap:8px}
+.ctl .lt{display:flex;align-items:center;gap:8px}
+.ctl .lt input[type=date]{flex:1;min-width:0;width:auto;font-size:16px;font-weight:400;background:var(--b)}
+.ctl .lt .mini{padding:6px 12px}
 .sticky{position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom));background:var(--m);padding:12px 0 4px;margin-top:8px;border-top:1px solid var(--l)}
 .top>div{min-width:0}
 @media(max-width:430px){.upd{display:none}}
@@ -823,12 +828,19 @@ function guardarCaja(btn) {
 
 /* ---------- Conteo físico ---------- */
 var CT_KEY = 'bebliccom_conteo';
-function leerBorrador() { try { return JSON.parse(localStorage.getItem(CT_KEY) || '{}'); } catch (e) { return {}; } }
+/* Cada producto contado: { c: total, l: [{ c: cantidad, v: 'AAAA-MM-DD' }] }. Sin lotes, l no existe. */
+function leerBorrador() {
+  try {
+    var b = JSON.parse(localStorage.getItem(CT_KEY) || '{}');
+    Object.keys(b).forEach(function (k) { if (typeof b[k] === 'number') b[k] = { c: b[k] }; });   // borradores de antes de las fechas
+    return b;
+  } catch (e) { return {}; }
+}
 function guardarBorrador() { try { localStorage.setItem(CT_KEY, JSON.stringify(F.cuentas)); } catch (e) {} }
 function borrarBorrador() { try { localStorage.removeItem(CT_KEY); } catch (e) {} }
 function formConteo() {
   F = { tipo: 'conteo', cuentas: leerBorrador(), cat: 'Todas', listo: false };
-  var h = cabecera('Conteo físico', 'Escribe lo que cuentes. Solo se ajustan los productos que cuentes.');
+  var h = cabecera('Conteo físico', 'Escribe la cantidad y toca "+ Vencimiento" para anotar la fecha. Solo se ajustan los productos que cuentes.');
   h += '<div id="ctCarga"></div><div id="ctCuerpo"></div>';
   abrirPanel(h);
   F.listo = true; F.aviso = '';
@@ -850,21 +862,60 @@ function listaConteo() {
   var q = norm(val('ctQ'));
   var ps = D.productos.filter(function (p) { return p.activo && (F.cat === 'Todas' || (p.categoria || 'Sin categoría') === F.cat) && (!q || norm(p.nombre + ' ' + p.codigo).indexOf(q) >= 0); })
     .sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
-  $('ctLista').innerHTML = ps.length ? ps.map(function (p) {
-    var v = F.cuentas[p.nombre];
-    return '<div class="cnt"><div class="nm"><b>' + esc(p.nombre) + '</b><small>Sistema: ' + p.stock + '</small></div><input data-ct="' + esc(p.nombre) + '" inputmode="numeric" value="' + (v == null ? '' : v) + '" aria-label="Conteo de ' + esc(p.nombre) + '" class="' + claseCt(p, v) + '"></div>';
-  }).join('') : '<div class="empty">Sin productos.</div>';
+  $('ctLista').innerHTML = ps.length ? ps.map(function (p) { return '<div class="cnt" data-ctp="' + esc(p.nombre) + '">' + filaConteo(p) + '</div>'; }).join('') : '<div class="empty">Sin productos.</div>';
   resumenConteo();
+}
+function filaConteo(p) {
+  var x = F.cuentas[p.nombre] || {}, n = esc(p.nombre), l = x.l;
+  return '<div class="nm"><b>' + n + '</b><small>Sistema: ' + p.stock + (p.vence ? ' · vence ' + esc(p.vence) : '') + '</small></div>' +
+    '<input data-ct="' + n + '" inputmode="numeric" value="' + (x.c == null ? '' : x.c) + '" aria-label="Conteo de ' + n + '" class="' + claseCt(p, x.c) + '"' + (l ? ' readonly tabindex="-1"' : '') + '>' +
+    '<div class="ctl">' + (l || []).map(function (y, i) {
+      return '<div class="lt"><input data-ctn="' + i + '" inputmode="numeric" placeholder="Cant." value="' + (y.c == null ? '' : y.c) + '" aria-label="Cantidad del lote ' + (i + 1) + ' de ' + n + '">' +
+        '<input data-ctv="' + i + '" type="date" value="' + esc(y.v || '') + '" aria-label="Vencimiento del lote ' + (i + 1) + ' de ' + n + '">' +
+        '<button class="mini red" data-ctx="' + i + '" aria-label="Quitar el lote ' + (i + 1) + ' de ' + n + '">✕</button></div>';
+    }).join('') + (p.categoria === 'Envases' ? '' : '<div><button class="mini" data-ctmas="' + n + '">' + (l ? '+ Otra fecha' : '+ Vencimiento') + '</button></div>') + '</div>';
+}
+function cajaConteo(nom) { return Array.prototype.filter.call(document.querySelectorAll('[data-ctp]'), function (x) { return x.getAttribute('data-ctp') === nom; })[0]; }
+/* El total de un producto con lotes es la suma de sus cantidades. */
+function sumarLotes(nom) {
+  var x = F.cuentas[nom], con = x.l.filter(function (y) { return y.c != null; });
+  if (con.length) x.c = con.reduce(function (s, y) { return s + y.c; }, 0); else delete x.c;
+}
+function loteConteo(t) {   // agregar o quitar un lote
+  var nom = t.closest('[data-ctp]').getAttribute('data-ctp'), x = F.cuentas[nom] || (F.cuentas[nom] = {});
+  if (t.hasAttribute('data-ctmas')) {
+    if (x.l) x.l.push({}); else x.l = [x.c == null ? {} : { c: x.c }];   // lo ya escrito pasa al primer lote
+  } else {
+    x.l.splice(Number(t.getAttribute('data-ctx')), 1);
+    if (x.l.length) sumarLotes(nom); else delete x.l;
+  }
+  if (x.c == null && !x.l) delete F.cuentas[nom];
+  guardarBorrador();
+  var caja = cajaConteo(nom); caja.innerHTML = filaConteo(producto(nom)); resumenConteo();
+  if (t.hasAttribute('data-ctmas')) { var c = caja.querySelectorAll('[data-ctn]'), u = c[c.length - 1]; (u.value ? caja.querySelector('[data-ctv]') : u).focus(); }
 }
 function claseCt(p, v) { return v == null || v === '' ? '' : (Number(v) === p.stock ? 'ok' : 'bad'); }
 function resumenConteo() {
-  var n = 0, dif = 0, val$ = 0;
-  Object.keys(F.cuentas).forEach(function (k) { var p = producto(k); if (!p) return; n++; var d = Number(F.cuentas[k]) - p.stock; if (d) { dif++; val$ += d * p.costo; } });
-  $('ctRes').innerHTML = n ? n + ' contados · ' + dif + ' con diferencia' + (dif ? ' · ' + (val$ < 0 ? 'faltante ' : 'sobrante ') + pesos(Math.abs(val$)) + ' al costo' : '') : 'Todavía no has contado nada.';
+  var n = 0, dif = 0, val$ = 0, sin = 0;
+  Object.keys(F.cuentas).forEach(function (k) {
+    var p = producto(k), x = F.cuentas[k]; if (!p || x.c == null) return;
+    n++; var d = x.c - p.stock; if (d) { dif++; val$ += d * p.costo; }
+    if (x.c > 0 && p.categoria !== 'Envases' && !(x.l && x.l.every(function (y) { return !y.c || y.v; }))) sin++;
+  });
+  $('ctRes').innerHTML = n ? n + ' contados · ' + dif + ' con diferencia' + (dif ? ' · ' + (val$ < 0 ? 'faltante ' : 'sobrante ') + pesos(Math.abs(val$)) + ' al costo' : '') + (sin ? ' · ' + sin + ' sin fecha de vencimiento' : '') : 'Todavía no has contado nada.';
   var ok = $('fOk'); ok.disabled = !n; ok.textContent = n ? 'Guardar conteo (' + n + ')' : 'Guardar conteo';
 }
 function guardarConteo(btn) {
-  var items = Object.keys(F.cuentas).map(function (k) { return { producto: k, contado: Number(F.cuentas[k]) }; });
+  var falta = '', items = [];
+  Object.keys(F.cuentas).forEach(function (k) {
+    var x = F.cuentas[k]; if (!producto(k)) return;
+    if (x.l && x.l.some(function (y) { return y.v && y.c == null; })) falta = falta || k;
+    if (x.c == null) return;
+    var it = { producto: k, contado: x.c }, l = (x.l || []).filter(function (y) { return y.c > 0; }).map(function (y) { return { cant: y.c, vence: y.v || '' }; });
+    if (l.some(function (y) { return y.vence; })) it.lotes = l;
+    items.push(it);
+  });
+  if (falta) { $('fErr').innerHTML = '<div class="err" role="alert">Escribe la cantidad del lote con fecha de ' + esc(falta) + '.</div>'; return; }
   enviar('registrarConteo', { fecha: val('ctFecha'), items: items }, btn, function () { borrarBorrador(); cerrarSheet(true); });
 }
 
@@ -1081,6 +1132,7 @@ document.addEventListener('click', function (e) {
   if ((b = t.closest('[data-ajprod]'))) { formAjuste(b.getAttribute('data-ajprod')); return; }
   if ((b = t.closest('[data-quitar]'))) { F.lineas.splice(Number(b.getAttribute('data-quitar')), 1); pintarLineas(); return; }
   if ((b = t.closest('[data-ctcat]'))) { F.cat = b.getAttribute('data-ctcat'); document.querySelectorAll('[data-ctcat]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); listaConteo(); return; }
+  if ((b = t.closest('[data-ctmas],[data-ctx]'))) { loteConteo(b); return; }
   if (t.id === 'ctLimpiar') { F.cuentas = {}; borrarBorrador(); pintarConteo(); return; }
   if (t.id === 'cpMas') { F.lineas.push({}); pintarLineas(); var ls = document.querySelectorAll('.line [data-l="producto"]'); ls[ls.length - 1].focus(); return; }
   if (t.id === 'crNuevo') { F.nuevo = !F.nuevo; $('crNuevoBox').style.display = F.nuevo ? 'block' : 'none'; $('crCliBox').style.display = F.nuevo ? 'none' : 'block'; t.textContent = F.nuevo ? 'Elegir un cliente existente' : '+ Es un cliente nuevo'; previaCredito(); if (F.nuevo) $('crNom').focus(); return; }
@@ -1114,8 +1166,18 @@ $('panel').addEventListener('input', function (e) {
     if (t.hasAttribute('data-ct')) {
       var nom = t.getAttribute('data-ct'), v = String(t.value).replace(/[^\d]/g, '');
       t.value = v;
-      if (v === '') delete F.cuentas[nom]; else F.cuentas[nom] = Number(v);
-      t.className = claseCt(producto(nom), F.cuentas[nom]);
+      if (v === '') delete F.cuentas[nom]; else F.cuentas[nom] = { c: Number(v) };
+      t.className = claseCt(producto(nom), v);
+      guardarBorrador(); resumenConteo();
+    }
+    if (t.hasAttribute('data-ctn') || t.hasAttribute('data-ctv')) {
+      var cj = t.closest('[data-ctp]'), pn = cj.getAttribute('data-ctp'), cx = F.cuentas[pn];
+      if (t.hasAttribute('data-ctn')) {
+        var cv = String(t.value).replace(/[^\d]/g, ''), lo = cx.l[Number(t.getAttribute('data-ctn'))];
+        t.value = cv; if (cv === '') delete lo.c; else lo.c = Number(cv);
+        sumarLotes(pn);
+        var tot = cj.querySelector('[data-ct]'); tot.value = cx.c == null ? '' : cx.c; tot.className = claseCt(producto(pn), cx.c);
+      } else cx.l[Number(t.getAttribute('data-ctv'))].v = t.value;
       guardarBorrador(); resumenConteo();
     }
   }
