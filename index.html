@@ -3168,6 +3168,15 @@ function reciboLocal(venta, c) {
     cfg: D.cfg || null };
 }
 var LOGO_RC = '<svg width="54" height="40" viewBox="0 0 150 110" aria-hidden="true"><g fill="none" stroke="#2B2B2B" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 48 h32 l-4 54 h-24 z"/><path d="M12 48 h36"/><path d="M34 48 l6 -20 h8"/><path d="M104 42 h32 l-3 60 h-26 z"/><path d="M104 42 l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7"/></g><path d="M68 6 h14 v16 c0 6 12 10 12 22 v52 a6 6 0 0 1 -6 6 h-26 a6 6 0 0 1 -6 -6 v-52 c0 -12 12 -16 12 -22 z" fill="#D4AF37"/><rect x="61" y="50" width="28" height="31" rx="4" fill="#2B2B2B"/><path d="M38.08 78.33Q38.08 80.75 36.41 82.13Q34.74 83.5 31.72 83.5H22.32V64.5H31.43Q34.34 64.5 35.99 65.79Q37.65 67.09 37.65 69.43Q37.65 71.1 36.78 72.22Q35.9 73.34 34.44 73.74Q36.12 74.12 37.1 75.4Q38.08 76.68 38.08 78.33ZM27.6 72.05H30.27Q32.26 72.05 32.26 70.4Q32.26 68.7 30.27 68.7H27.6ZM32.67 77.57Q32.67 76.71 32.14 76.25Q31.61 75.79 30.64 75.79H27.6V79.24H30.67Q32.67 79.24 32.67 77.57Z" fill="#2B2B2B"/><path d="M75.09 70.96H80.99V75H69.81V56H75.09Z" fill="#D4AF37"/><path d="M120.18 64.25Q123.77 64.25 126.21 66.17Q128.66 68.08 129.37 71.38H123.63Q123.11 70.29 122.2 69.72Q121.29 69.15 120.1 69.15Q118.25 69.15 117.14 70.46Q116.04 71.78 116.04 73.99Q116.04 76.22 117.14 77.54Q118.25 78.85 120.1 78.85Q121.29 78.85 122.2 78.28Q123.11 77.71 123.63 76.62H129.37Q128.66 79.92 126.21 81.83Q123.77 83.75 120.18 83.75Q117.35 83.75 115.17 82.51Q113 81.28 111.81 79.06Q110.63 76.84 110.63 73.99Q110.63 71.16 111.81 68.94Q113 66.72 115.17 65.49Q117.35 64.25 120.18 64.25Z" fill="#2B2B2B"/></svg>';
+/* Pago con llave: solo en recibos con crédito que todavía se debe (en uno ya pagado, el cliente podría pagar dos veces). */
+var PAGO = { llave: '0089452647', titular: 'BEBLICCOM · Camilo Leon', qr: 'pedidos/qr-pago.png' };
+function debeRecibo(r) {
+  if (r.anulado) return 0;
+  var v = pagosRecibo(r).reduce(function (s, p) { return s + (p.medio === 'Crédito cliente' ? Number(p.valor) || 0 : 0); }, 0);
+  if (!v || !r.numero) return v;
+  var c = (D.creditos || []).filter(function (x) { return String(x.recibo || '').replace('#', '') === String(r.numero); });
+  return c.length ? c.reduce(function (s, x) { return s + Math.max(0, Number(x.saldo) || 0); }, 0) : v;
+}
 function htmlRecibo(r) {
   var c = r.cfg || D.cfg || { empresa: 'Bebliccom' };
   var h = '<div class="rc">' + (r.anulado ? '<div class="anul">ANULADO</div>' : '') + (r.pendiente ? '<div class="pend">Pendiente de enviar · sin número todavía</div>' : '') +
@@ -3183,6 +3192,7 @@ function htmlRecibo(r) {
     (pagosRecibo(r).some(function (p) { return p.medio === 'Efectivo'; }) && r.cambio > 0 ? '<div class="ln"><span>Cambio</span><span>' + pesos(r.cambio) + '</span></div>' : '') +
     ((r.devoluciones || []).length ? '<hr><div><b>Devoluciones</b></div>' + r.devoluciones.map(function (d) { return '<div class="ln"><span>' + d.cant + ' × ' + esc(d.nombre) + '</span><span>−' + pesos(d.valor) + '</span></div>' + (d.motivo ? '<small class="g">' + esc(d.fecha) + ' ' + esc(d.hora) + ' · ' + esc(d.motivo) + '</small>' : ''); }).join('') +
       '<div class="ln"><b>Total pagado</b><b>' + pesos(r.total - r.devuelto) + '</b></div>' : '') + '<hr>' +
+    (debeRecibo(r) ? '<div class="c"><b>Paga tu crédito con este QR</b><div>Saldo de este recibo: <b>' + pesos(debeRecibo(r)) + '</b></div><img src="' + PAGO.qr + '" alt="QR para pagar con la llave ' + PAGO.llave + '" width="240" height="240" style="display:block;margin:8px auto 4px"><div>Llave Bre-B: <b>' + PAGO.llave + '</b></div><div class="g">' + esc(PAGO.titular) + '</div></div><hr>' : '') +
     (r.fid ? '<div class="c" style="margin:2px 0 8px"><b>' + esc(textoSellos(r.fid)) + '</b></div>' : '') +
     (c.mensaje ? '<div class="c g">' + mensajeRecibo(c.mensaje) + '</div>' : '') +
     (r.licor ? '<div class="c g" style="font-size:12px;margin-top:6px">El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad.</div>' : '') +
@@ -3199,7 +3209,7 @@ function mensajeRecibo(m) {
 /* ---------- El recibo como imagen PNG, igual al de la pantalla ---------- */
 var RC_IMG = null;
 function cargarImg(src) { return new Promise(function (ok) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = src; }); }
-function dibujarRecibo(x, r, logo, qr) {
+function dibujarRecibo(x, r, logo, qr, qrPago) {
   var c = r.cfg || D.cfg || { empresa: 'Bebliccom' }, W = 560, P = 36, y = 36, AN = W - 2 * P;
   var F = function (peso, tam, fam) { x.font = peso + ' ' + tam + 'px ' + (fam || 'Inter, Arial, sans-serif'); };
   var lineas = function (t, max) { var pal = String(t).split(' '), out = [], cur = ''; pal.forEach(function (w) { var p = cur ? cur + ' ' + w : w; if (x.measureText(p).width > max && cur) { out.push(cur); cur = w; } else cur = p; }); if (cur) out.push(cur); return out; };
@@ -3223,6 +3233,12 @@ function dibujarRecibo(x, r, logo, qr) {
   if (pagosRecibo(r).some(function (p) { return p.medio === 'Efectivo'; }) && r.cambio > 0) fila('Cambio', pesos(r.cambio), '400', 18);
   if ((r.devoluciones || []).length) { raya(); fila('Devoluciones', '', '700', 18); r.devoluciones.forEach(function (d) { fila(d.cant + ' × ' + d.nombre, '−' + pesos(d.valor), '400', 17); }); fila('Total pagado', pesos(r.total - r.devuelto), '700', 19); }
   raya();
+  var debe = debeRecibo(r);
+  if (debe) {
+    centro('Paga tu crédito con este QR', '700', 20, '#2B2B2B', 28); centro('Saldo de este recibo: ' + pesos(debe), '400', 18, '#2B2B2B', 26);
+    if (qrPago) { y = Math.round(y); x.drawImage(qrPago, (W - 291) / 2, y, 291, 291); y += 295; }
+    centro('Llave Bre-B: ' + PAGO.llave, '700', 20, '#2B2B2B', 27); centro(PAGO.titular, '400', 17, '#5A5A5A', 23); raya();
+  }
   if (r.fid) { centro(textoSellos(r.fid), '700', 18, '#2B2B2B', 26); y += 6; }
   if (c.mensaje) String(c.mensaje).split(/\r?\n/).forEach(function (l) { l = l.trim(); if (!l) return; if (qr && /bebliccom\.github\.io\/pedidos/i.test(l)) { y += 4; x.drawImage(qr, (W - 170) / 2, y, 170, 170); y += 176; } centro(l, '400', 17, '#5A5A5A', 23); });
   if (r.licor) { y += 6; centro('El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad.', '400', 14, '#6B6355', 19); }
@@ -3233,11 +3249,11 @@ function dibujarRecibo(x, r, logo, qr) {
 function prepararImagenRecibo(r) {
   RC_IMG = null;
   var fuentes = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 32px Poppins'), document.fonts.load('400 17px Inter'), document.fonts.load('700 19px Inter')]).catch(function () {}) : Promise.resolve();
-  Promise.all([cargarImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LOGO_RC.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))), cargarImg('qr-pedidos.png'), fuentes]).then(function (v) {
+  Promise.all([cargarImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LOGO_RC.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))), cargarImg('qr-pedidos.png'), debeRecibo(r) ? cargarImg(PAGO.qr) : null, fuentes]).then(function (v) {
     if (RC !== r) return;
     var m = document.createElement('canvas').getContext('2d'); m.canvas.width = 560; m.canvas.height = 4000;
-    var alto = dibujarRecibo(m, r, v[0], v[1]), k = 2, cv = document.createElement('canvas');
-    cv.width = 560 * k; cv.height = alto * k; var x = cv.getContext('2d'); x.scale(k, k); dibujarRecibo(x, r, v[0], v[1]);
+    var alto = dibujarRecibo(m, r, v[0], v[1], v[2]), k = 2, cv = document.createElement('canvas');
+    cv.width = 560 * k; cv.height = alto * k; var x = cv.getContext('2d'); x.scale(k, k); dibujarRecibo(x, r, v[0], v[1], v[2]);
     cv.toBlob(function (b) {
       if (RC !== r || !b) return;
       RC_IMG = new File([b], 'Recibo ' + (r.numero || 'Bebliccom') + '.png', { type: 'image/png' });
@@ -3264,6 +3280,7 @@ function textoRecibo(r) {
   pagosRecibo(r).forEach(function (p) { L.push(nomMedio(p.medio) + ': ' + pesos(p.medio === 'Efectivo' && r.recibido > p.valor ? r.recibido : p.valor) + (p.medio === 'Efectivo' && r.cambio > 0 ? ' · Cambio ' + pesos(r.cambio) : '')); });
   if ((r.devoluciones || []).length) { L.push(''); L.push('Devoluciones:'); r.devoluciones.forEach(function (d) { L.push(d.cant + ' × ' + d.nombre + ' — −' + pesos(d.valor)); }); L.push('*Total pagado: ' + pesos(r.total - r.devuelto) + '*'); }
   if (r.anulado) L.push('*ANULADO*');
+  if (debeRecibo(r)) { L.push(''); L.push('Saldo de este recibo: ' + pesos(debeRecibo(r))); L.push('Paga con la llave Bre-B *' + PAGO.llave + '* (' + PAGO.titular + ')'); }
   if (r.fid) { L.push(''); L.push(textoSellos(r.fid)); }
   if (c.mensaje) { L.push(''); L.push(c.mensaje); }
   if (r.licor) L.push('El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad.');
