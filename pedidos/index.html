@@ -319,6 +319,12 @@ function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Cont
  .then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})
  .then(function(d){if(d&&d.productos){cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
+// Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
+var VER='pedidos-20261222b';
+function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
+ if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
+ location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
+revisarVersion();document.addEventListener('visibilitychange',function(){if(!document.hidden)revisarVersion()});
 abrirRecibo();traer();
 $('fReg').addEventListener('submit',function(e){e.preventDefault();var v=function(i){return $(i).value.trim()},d={nombre:v('rNom'),documento:v('rDoc').replace(/[^0-9]/g,''),telefono:v('rTel').replace(/[^0-9]/g,''),correo:v('rCor'),acepta:$('rAcep').checked};
 $('rErr').textContent='';$('rOk').textContent='';
