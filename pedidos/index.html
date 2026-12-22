@@ -360,7 +360,7 @@ function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Cont
  .then(function(d){if(d&&d.productos){cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261222f';
+var VER='pedidos-20261222g';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
@@ -415,8 +415,8 @@ function pintarCta(){$('ctaFuera').hidden=!!CTA;$('ctaDentro').hidden=!CTA;if(!C
 function falta(){var k=CTA&&CTA.credito;return k?Math.max(0,k.saldo-k.porConfirmar):0}
 function num(t){return Number(String(t).replace(/[^0-9]/g,''))||0}
 function pintarCredito(){var k=CTA.credito,b=$('cred');b.hidden=!k;if(!k)return;
- var h=k.cupo||k.saldo?'<div class="kp"><div><span>Debes</span><b>'+fmt(k.saldo)+'</b></div><div><span>Cupo disponible</span><b>'+fmt(k.disponible)+'</b></div></div><p class="small">Cupo total: '+fmt(k.cupo)+(k.plazo?' · plazo '+k.plazo+' días':'')+(k.porConfirmar?'<br><b>'+fmt(k.porConfirmar)+' en abonos por confirmar.</b>':'')+'</p>':'<p class="small">No tienes cupo de crédito asignado.</p>';
- if(!k.creditos.length&&!k.abonos.length)h+='<p class="small" style="margin-top:8px">¿Ya tenías crédito con nosotros y no lo ves aquí? Muestra tu cédula en el local y unimos tu cuenta.</p>';
+ var h=k.cupo||k.saldo?'<div class="kp"><div><span>Debes</span><b>'+fmt(k.saldo)+'</b></div><div><span>Cupo disponible</span><b>'+fmt(k.disponible)+'</b></div></div><p class="small">Cupo total: '+fmt(k.cupo)+(k.plazo?' · plazo '+k.plazo+' días':'')+(k.porConfirmar?'<br><b>'+fmt(k.porConfirmar)+' en abonos por confirmar.</b>':'')+'</p>':CTA.revision==='Pendiente'?'<p class="small"><b>Cupo por activar.</b> Muestra tu cédula en el local para que aprobemos tu crédito. Mientras tanto puedes pedir y pagar normal.</p>':CTA.revision==='Rechazada'?'<p class="small"><b>Tu cupo no fue aprobado.</b> '+esc(CTA.revisionMotivo)+' Puedes seguir pidiendo y pagando normal.</p>':'<p class="small">No tienes cupo de crédito asignado.</p>';
+ if(CTA.revision==='Pendiente'&&!k.creditos.length&&!k.abonos.length)h+='<p class="small" style="margin-top:8px">Si ya tenías crédito con nosotros, ahí mismo lo unimos a tu cuenta.</p>';
  h+=k.creditos.map(function(c){return '<div class="fil"><div class="c"><b>'+esc(c.fecha)+(c.recibo?' · '+esc(c.recibo):'')+'</b><b>'+fmt(c.saldo)+'</b></div><span class="small">'+(c.abonado?'De '+fmt(c.valor)+', abonaste '+fmt(c.abonado)+'. ':'')+(c.mora?'<b style="color:#9B2C2C">Venció el '+esc(c.vence)+'</b>':c.vence?'Vence el '+esc(c.vence):'')+'</span></div>'}).join('');
  $('crRes').innerHTML=h;if(!k.porConfirmar){$('aOk').textContent='';$('aWa').hidden=true}var f=falta();$('crAb').hidden=!f;if(!f)$('crForm').hidden=true;$('aTodo').textContent='Abonar todo lo que falta: '+fmt(f);$('crHi').hidden=!k.abonos.length;if(!k.abonos.length)$('crHist').hidden=true;
  $('crHist').innerHTML=k.abonos.map(function(a){return '<div class="fil"><div class="c"><span>'+esc(a.fecha)+(a.id?' · '+esc(a.id):'')+'<br><b>'+fmt(a.valor)+'</b> <span class="small">'+esc(a.medio)+'</span></span><span><span class="est '+(a.estado==='Confirmado'?'e':a.estado==='Rechazado'?'x':'')+'">'+(a.estado==='Rechazado'?'No confirmado':esc(a.estado))+'</span></span></div>'+(a.motivo?'<span class="small">'+esc(a.motivo)+'</span>':'')+'</div>'}).join('')}

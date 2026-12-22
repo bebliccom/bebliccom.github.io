@@ -345,7 +345,7 @@ var RPC = {
   recibosDelDia: ['recibos_del_dia', ['p_dia']], anularVenta: ['anular_venta', ['p_numero', 'p_motivo']],
   devolverProductos: ['devolver_productos', ['p_numero', 'p_items', 'p_motivo']], ticketsAbiertos: ['tickets_abiertos', []],
   guardarTicket: ['guardar_ticket', ['t']], cancelarTicket: ['cancelar_ticket', ['p_id', 'p_motivo']],
-  pedidosWeb: ['pedidos_web_lista', []], cancelarPedidoWeb: ['cancelar_pedido_web', ['p_id']], estadoPedidoWeb: ['estado_pedido_web', ['p_id', 'p_estado']], cuentasWeb: ['cuentas_web_lista', []], claveWeb: ['clave_temporal_web', ['p_id']], vincularWeb: ['vincular_cuenta_web', ['p_id', 'p_cliente']], abonosWeb: ['abonos_web_lista', []], resolverAbonoWeb: ['resolver_abono_web', ['p_id', 'p_valor', 'p_motivo']],
+  pedidosWeb: ['pedidos_web_lista', []], cancelarPedidoWeb: ['cancelar_pedido_web', ['p_id']], estadoPedidoWeb: ['estado_pedido_web', ['p_id', 'p_estado']], cuentasWeb: ['cuentas_web_lista', []], claveWeb: ['clave_temporal_web', ['p_id']], cambiarCupo: ['cambiar_cupo', ['p_cliente', 'p_cupo', 'p_plazo']], revisarCuenta: ['revisar_cuenta_web', ['p_id', 'p_aprobar', 'p_cupo', 'p_motivo']], vincularWeb: ['vincular_cuenta_web', ['p_id', 'p_cliente']], abonosWeb: ['abonos_web_lista', []], resolverAbonoWeb: ['resolver_abono_web', ['p_id', 'p_valor', 'p_motivo']],
   guardarCliente: ['guardar_cliente', ['c']], registrarCredito: ['registrar_credito', ['c']], registrarAbono: ['registrar_abono', ['a']],
   registrarCompra: ['registrar_compra', ['c']], registrarAjuste: ['registrar_ajuste', ['a']], registrarConteo: ['registrar_conteo', ['c']],
   registrarGasto: ['registrar_gasto', ['g']], datosCaja: ['datos_caja', ['p_fecha']], registrarCaja: ['registrar_caja', ['c']], listarCierres: ['listar_cierres', ['p_desde', 'p_hasta']],
@@ -488,6 +488,7 @@ function abrirCliente(k) {
   if (w && x.saldo > 0) h += '<a class="btn sec2" href="https://wa.me/' + w + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">Recordar por WhatsApp</a>';
   if (w) h += '<a class="btn sec2" href="tel:+' + w + '">Llamar</a>';
   if (x.codigo) h += '<button class="btn sec2" data-editcli="' + esc(x.codigo) + '">Editar datos</button>';
+  if (x.codigo && admin()) h += '<button class="btn sec2" data-cupo="' + esc(x.codigo) + '">Cambiar cupo</button>';
   h += '</div>';
   if (!w && x.codigo) h += '<p class="note" style="margin:0 2px 12px">Sin teléfono. Toca <b>Editar datos</b> para agregarlo y poder enviarle recordatorios por WhatsApp.</p>';
   if (x.codigo) h += fidCliente(x.codigo);
@@ -1886,7 +1887,7 @@ document.addEventListener('click', function (e) { if (e.target.id === 'pdFotoQ')
 function accs(l) { return l.filter(Boolean).map(function (a, i) { return '<button class="btn' + (i ? ' sec2' : '') + '" data-go="' + a[0] + '">' + a[1] + '</button>'; }).join(''); }
 function pintarAccs() {
   var adm = admin(), nt = (D.tickets || []).length;
-  if ($('accCli')) $('accCli').innerHTML = accs([['cliente', '+ Registrar cliente'], ['creditos', 'Créditos'], ['abono', 'Registrar abono'], ['abonosWeb', 'Abonos web' + (D.abonosWeb ? ' (' + D.abonosWeb + ')' : '')], adm ? ['cuentasWeb', 'Cuentas web'] : null]);
+  if ($('accCli')) $('accCli').innerHTML = accs([['cliente', '+ Registrar cliente'], ['creditos', 'Créditos'], ['abono', 'Registrar abono'], ['abonosWeb', 'Abonos web' + (D.abonosWeb ? ' (' + D.abonosWeb + ')' : '')], adm ? ['cuentasWeb', 'Cuentas web' + (D.cuentasPend ? ' (' + D.cuentasPend + ')' : '')] : null]);
   if ($('accCred')) $('accCred').innerHTML = accs([['abono', 'Registrar abono'], ['abonosWeb', 'Abonos web' + (D.abonosWeb ? ' (' + D.abonosWeb + ')' : '')], ['clientesV', '← Lista de clientes']]);
   if ($('accVen')) $('accVen').innerHTML = accs([['venta', '+ Registrar venta'], ['tickets', 'Tickets abiertos' + (nt ? ' (' + nt + ')' : '')], ['pedidosWeb', 'Pedidos web' + (D.pedidosWeb ? ' (' + D.pedidosWeb + ')' : '')], ['pedido', 'Pegar pedido']]);
   if ($('accCom')) $('accCom').innerHTML = adm ? accs([['compra', '+ Registrar compra'], ['pedidoProv', 'Nuevo pedido'], ['proveedores', 'Proveedores']]) : '';
@@ -2636,32 +2637,71 @@ function ticketDePW(id, btn) {
 }
 function listaCuentasWeb() {
   F = null; abrirPanel(cabecera('Cuentas web', 'Clientes que ingresan a la página de pedidos') + '<div id="cwLista"><div class="empty">Buscando cuentas…</div></div>');
-  run('cuentasWeb', [], pintarCW, function (e) { if ($('cwLista')) $('cwLista').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+  run('cuentasWeb', [], recibirCW, function (e) { if ($('cwLista')) $('cwLista').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+}
+var CWVISTOS = null;
+function recibirCW(l) {
+  var n = l.filter(function (c) { return c.revision === 'Pendiente'; });
+  if (CWVISTOS) n.forEach(function (c) { if (CWVISTOS.indexOf(c.id) < 0) toast('Cuenta nueva por aprobar: ' + c.nombre); });
+  CWVISTOS = n.map(function (c) { return c.id; });
+  if (D) { D.cuentasPend = n.length; pintarAccs(); }
+  pintarCW(l);
+}
+setInterval(function () { if (D && TOKEN && admin() && navigator.onLine && !document.hidden && !(F && F.guardando) && !$('cwLista')) run('cuentasWeb', [], recibirCW, function () {}); }, 60000);
+function formCupo(cod, volver) {
+  var c = D.clientes.filter(function (x) { return x.codigo === cod; })[0]; if (!c) return toast('Actualiza la app para ver ese cliente.', true);
+  F = { tipo: 'cupo', cod: cod, saldo: c.saldo || 0, volver: volver };
+  abrirPanel(cabecera('Cambiar cupo', esc(c.nombre) + ' · debe ' + pesos(c.saldo || 0), volver ? '' : cod) +
+    campo('cuVal', 'Cupo de crédito', dinero('cuVal', c.cupo, true)) + campo('cuPla', 'Plazo para pagar (días)', entrada('cuPla', 'inputmode="numeric" value="' + (c.plazo || 15) + '"')) +
+    '<p class="note" id="cuInfo"></p><div id="fErr"></div><button class="btn full" id="cuOk">Guardar cupo</button><p class="note" style="margin-top:10px">Con cupo $0 el vendedor no le puede fiar. Los créditos que ya tiene no cambian.</p>');
+  infoCupo();
+}
+function infoCupo() { var d = soloNum(val('cuVal')) - F.saldo; $('cuInfo').innerHTML = d < 0 ? '<b>Queda por encima del cupo en ' + pesos(-d) + '.</b> El vendedor no le podrá fiar hasta que abone.' : 'Le quedan disponibles <b>' + pesos(d) + '</b>.'; }
+document.addEventListener('input', function (e) { if (e.target.id === 'cuVal' && F && F.tipo === 'cupo') setTimeout(function () { if ($('cuInfo')) infoCupo(); }, 0); });
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-cupo]'); if (b) return formCupo(b.getAttribute('data-cupo'), b.getAttribute('data-de') || '');
+  if (e.target.id !== 'cuOk' || !F || F.tipo !== 'cupo') return;
+  var f = F, v = soloNum(val('cuVal')), pl = soloNum(val('cuPla')), bt = e.target; bt.disabled = true; f.guardando = true;
+  run('cambiarCupo', [f.cod, v, pl], function (r) {
+    f.guardando = false; D.clientes.forEach(function (c) { if (c.codigo === f.cod) { c.cupo = v; c.plazo = pl; c.cupoDisp = v - (c.saldo || 0); } });
+    toast(r.msg); if (f.volver) listaCuentasWeb(); else abrirCliente(f.cod); cargar(true);
+  }, function (er) { f.guardando = false; bt.disabled = false; $('fErr').innerHTML = '<div class="err">' + esc(msgErr(er)) + '</div>'; });
+});
+function revisionCW(c) {
+  if (c.revision === 'Aprobada') return c.cod ? '<button class="btn sec2 full" style="margin-top:8px" data-cupo="' + esc(c.cod) + '" data-de="web">Cambiar cupo</button>' : '';
+  if (c.posible) return '';
+  return (c.parecidos.length ? '<div class="warn" style="margin-top:8px">Puede que ya sea cliente. Si es la misma persona, une su ficha en vez de aprobar:</div>' + c.parecidos.map(function (q) {
+      return '<button class="btn sec2 full" style="margin-top:8px" data-cwun="' + esc(c.id) + '" data-cod="' + esc(q.codigo) + '">Unir con ' + esc(q.nombre) + (q.saldo ? ' · debe ' + pesos(q.saldo) : '') + '</button>'; }).join('') : '') +
+    '<label class="note" style="display:block;margin-top:10px">Cupo de crédito<input class="in" data-money data-cwcu="' + esc(c.id) + '" inputmode="numeric" value="' + pesos(20000) + '"></label>' +
+    '<button class="btn full" style="margin-top:8px" data-cwap="' + esc(c.id) + '">Aprobar</button>' +
+    (c.revision === 'Pendiente' ? '<details style="margin-top:6px"><summary style="cursor:pointer;padding:8px 0;font-weight:600">No aprobar el cupo</summary><input class="in" data-cwmo="' + esc(c.id) + '" maxlength="150" aria-label="Motivo que verá el cliente" placeholder="Motivo que verá el cliente"><button class="btn sec2 full" style="margin-top:8px" data-cwre="' + esc(c.id) + '">No aprobar</button></details>' : '');
 }
 function pintarCW(l) {
   if (!$('cwLista')) return;
   $('cwLista').innerHTML = (l.length ? l.map(function (c) {
-    return '<div class="box" style="margin-bottom:10px"><b>' + esc(c.nombre) + '</b><p class="note" style="margin:4px 0">Cédula ' + esc(c.documento) + ' · ' + esc(c.celular) + ' · desde ' + esc(c.creado) + ' · ' + c.pedidos + (c.pedidos === 1 ? ' pedido' : ' pedidos') + (c.cliente ? '<br>Cliente: ' + esc(c.cliente) : '') + '</p>' +
+    return '<div class="box" style="margin-bottom:10px"><p style="display:flex;justify-content:space-between;gap:8px;margin:0"><b>' + esc(c.nombre) + '</b><span class="pill ' + (c.revision === 'Aprobada' ? 'p-grn' : c.revision === 'Rechazada' ? 'p-red' : 'p-amb') + '">' + (c.revision === 'Pendiente' ? 'Por aprobar' : c.revision === 'Rechazada' ? 'No aprobada' : 'Aprobada') + '</span></p><p class="note" style="margin:4px 0">Cédula ' + esc(c.documento) + ' · ' + esc(c.celular) + ' · desde ' + esc(c.creado) + ' · ' + c.pedidos + (c.pedidos === 1 ? ' pedido' : ' pedidos') + (c.cliente ? '<br>Cliente: ' + esc(c.cliente) + ' · cupo ' + pesos(c.cupo) : '') + (c.quien ? '<br>Revisó ' + esc(c.quien) : '') + (c.motivo ? ': ' + esc(c.motivo) : '') + '</p>' + revisionCW(c) +
       (c.posible ? '<div class="warn">Su cédula es la de ' + esc(c.posible) + '. Revisa la cédula en persona antes de unir.</div><button class="btn sec2 full" style="margin-top:8px" data-cwun="' + esc(c.id) + '">Unir con ' + esc(c.posible) + '</button>' :
-        c.unir ? '<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;padding:8px 0">¿Ya era cliente? Unir con su ficha</summary><p class="note">Así ve sus créditos y sellos. Revisa su cédula en persona antes de unir.</p><input class="in" list="dlCli" autocomplete="off" placeholder="Nombre del cliente" aria-label="Cliente" data-cwcli="' + esc(c.id) + '"><button class="btn sec2 full" style="margin-top:8px" data-cwun="' + esc(c.id) + '">Unir</button></details>' : '') +
+        c.unir && c.revision !== 'Aprobada' ? '<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;padding:8px 0">¿Ya era cliente? Buscar su ficha</summary><p class="note">Así ve sus créditos y sellos. Revisa su cédula en persona antes de unir.</p><input class="in" list="dlCli" autocomplete="off" placeholder="Nombre del cliente" aria-label="Cliente" data-cwcli="' + esc(c.id) + '"><button class="btn sec2 full" style="margin-top:8px" data-cwun="' + esc(c.id) + '">Unir</button></details>' : '') +
       '<div data-cwres="' + esc(c.id) + '"></div><button class="btn sec2 full" style="margin-top:8px" data-cwcl="' + esc(c.id) + '">Dar contraseña temporal</button></div>';
   }).join('') : '<div class="empty">Todavía no hay cuentas.</div>') + '<p class="note">Da una contraseña temporal solo si la persona escribe desde el celular que aparece en la cuenta.</p>';
 }
 document.addEventListener('click', function (e) {
-  var b = e.target.closest && e.target.closest('[data-pwes],[data-pwtk],[data-pwno],[data-cwun],[data-cwcl]'); if (!b) return;
+  var b = e.target.closest && e.target.closest('[data-cwap],[data-cwre],[data-pwes],[data-pwtk],[data-pwno],[data-cwun],[data-cwcl]'); if (!b) return;
   var id;
   if (id = b.getAttribute('data-pwtk')) return ticketDePW(id, b);
   if (b.hasAttribute('data-pwes')) {
     var es = b.getAttribute('data-pwes'); b.disabled = true;
     return run('estadoPedidoWeb', [b.getAttribute('data-id'), es], function (l) { toast(es === 'En ruta' ? 'Pedido en ruta.' : 'Pedido entregado.'); recibirPW(l); }, function (er) { b.disabled = false; toast(msgErr(er), true); });
   }
-  if (!b.getAttribute('data-seguro')) { b.setAttribute('data-seguro', '1'); b.textContent = b.hasAttribute('data-pwno') ? 'Sí, cancelar' : b.hasAttribute('data-cwun') ? 'Sí, ya vi la cédula' : 'Sí, crear y cerrar su sesión'; return; }
+  if (!b.getAttribute('data-seguro')) { b.setAttribute('data-seguro', '1'); b.textContent = b.hasAttribute('data-pwno') ? 'Sí, cancelar' : b.hasAttribute('data-cwun') || b.hasAttribute('data-cwap') ? 'Sí, ya vi la cédula' : b.hasAttribute('data-cwre') ? 'Sí, no aprobar' : 'Sí, crear y cerrar su sesión'; return; }
   b.disabled = true; var mal = function (er) { b.disabled = false; toast(msgErr(er), true); };
   if (id = b.getAttribute('data-pwno')) run('cancelarPedidoWeb', [id], function (l) { toast('Pedido cancelado. Avísale al cliente.'); recibirPW(l); }, mal);
+  else if (id = b.getAttribute('data-cwap')) { var cq = soloNum(document.querySelector('[data-cwcu="' + id + '"]').value); run('revisarCuenta', [id, true, cq, ''], function (l) { toast('Cuenta aprobada con cupo de ' + pesos(cq) + '.'); recibirCW(l); cargar(true); }, mal); }
+  else if (id = b.getAttribute('data-cwre')) run('revisarCuenta', [id, false, 0, document.querySelector('[data-cwmo="' + id + '"]').value.trim()], function (l) { toast('Cupo no aprobado. El cliente verá el motivo.'); recibirCW(l); }, mal);
   else if (id = b.getAttribute('data-cwun')) {
-    var inp = document.querySelector('[data-cwcli="' + id + '"]'), cl = inp ? clientePorNombre(inp.value) : null;
+    var cd = b.getAttribute('data-cod'), inp = cd ? null : document.querySelector('[data-cwcli="' + id + '"]'), cl = cd ? { codigo: cd } : inp ? clientePorNombre(inp.value) : null;
     if (inp && !cl) return mal(new Error('Elige el cliente de la lista.'));
-    run('vincularWeb', [id, cl ? cl.codigo : ''], function (l) { toast('Cuenta unida. Ya puede ver sus créditos y sellos.'); pintarCW(l); cargar(true); }, mal);
+    run('vincularWeb', [id, cl ? cl.codigo : ''], function (l) { toast('Cuenta unida. Ya puede ver sus créditos y sellos.'); recibirCW(l); cargar(true); }, mal);
   }
   else if (id = b.getAttribute('data-cwcl')) run('claveWeb', [id], function (r) { b.remove(); document.querySelector('[data-cwres="' + id + '"]').innerHTML = '<div class="warn" style="margin-top:8px">Contraseña temporal: <b style="font-size:18px;letter-spacing:1px">' + esc(r.clave) + '</b><br>Envíasela por WhatsApp. No se vuelve a mostrar y al entrar debe cambiarla.</div>'; }, mal);
 });
