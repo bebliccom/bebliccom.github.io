@@ -347,7 +347,7 @@ var RPC = {
   guardarTicket: ['guardar_ticket', ['t']], cancelarTicket: ['cancelar_ticket', ['p_id', 'p_motivo']],
   guardarCliente: ['guardar_cliente', ['c']], registrarCredito: ['registrar_credito', ['c']], registrarAbono: ['registrar_abono', ['a']],
   registrarCompra: ['registrar_compra', ['c']], registrarAjuste: ['registrar_ajuste', ['a']], registrarConteo: ['registrar_conteo', ['c']],
-  registrarGasto: ['registrar_gasto', ['g']], datosCaja: ['datos_caja', ['p_fecha']], registrarCaja: ['registrar_caja', ['c']],
+  registrarGasto: ['registrar_gasto', ['g']], datosCaja: ['datos_caja', ['p_fecha']], registrarCaja: ['registrar_caja', ['c']], listarCierres: ['listar_cierres', ['p_desde', 'p_hasta']],
   reporteVentas: ['reporte_ventas', ['p_desde', 'p_hasta']], guardarProducto: ['guardar_producto', ['p']],
   pucLista: ['puc_lista', []], registrarAsiento: ['registrar_asiento', ['a']], crearApertura: ['crear_apertura', ['a']],
   guardarFoto: ['guardar_foto', ['p_codigo', 'p_imagen']],
@@ -557,6 +557,7 @@ function ir(accion, arg) {
   if (accion === 'ajuste') return formAjuste();
   if (accion === 'gasto') return formGasto();
   if (accion === 'caja') return formCaja();
+  if (accion === 'cierres') return listaCierres();
   if (accion === 'conteo') return formConteo();
   if (accion === 'cliente') return formCliente(arg);
   if (accion === 'producto') return formProducto('');
@@ -806,12 +807,51 @@ function cargarCaja() {
       $('cjNotas').value = m.registro.notas || '';
     }
     $('cjMov').innerHTML = '<div class="box">' +
-      [['Ventas en efectivo', m.ventas, '+'], ['Abonos en efectivo', m.abonos, '+'], ['Gastos en efectivo', m.gastos, '−'], ['Pagos a proveedores en efectivo', m.pagos, '−']]
+      [['Ventas en efectivo', m.ventas, '+'], ['Abonos en efectivo', m.abonos, '+'], ['Gastos en efectivo', m.gastos, '−']]
         .map(function (r) { return '<div class="row"><span>' + r[0] + '</span><strong>' + r[2] + ' ' + pesos(r[1]) + '</strong></div>'; }).join('') + '</div>' +
+      cajaTransf(m.transferencias) +
       (m.registro ? '<div class="warn">Ya hay un cierre guardado para este día. Si guardas, se actualiza.</div>' : '');
     previaCaja();
   }, function (e) { $('cjMov').innerHTML = '<div class="err">No se pudo calcular: ' + esc(msgErr(e)) + '</div>'; });
 }
+/* Transferencias del turno: se comparan con Nequi, no con el efectivo contado. */
+function totalTransf(t) { return t ? t.ventas + t.abonos - t.gastos : 0; }
+function cajaTransf(t) {
+  if (!t) return '';
+  return '<div class="box"><div class="row"><span>Ventas por transferencia</span><strong>' + pesos(t.ventas) + '</strong></div>' +
+    '<div class="row"><span>Abonos por transferencia</span><strong>' + pesos(t.abonos) + '</strong></div>' +
+    (t.gastos ? '<div class="row"><span>Gastos por transferencia</span><strong>− ' + pesos(t.gastos) + '</strong></div>' : '') +
+    '<div class="row"><span><strong>Total en transferencia</strong></span><strong>' + pesos(totalTransf(t)) + '</strong></div></div>' +
+    '<p class="note" style="margin:-4px 2px 12px">Compáralo con lo que entró a Nequi. No lo sumes al efectivo contado.</p>';
+}
+/* Registro de cierres: el administrador ve todos; el vendedor, los turnos que abrió o cerró. */
+function listaCierres() {
+  F = null;
+  abrirPanel(cabecera('Registro de cierres', admin() ? 'Todos los turnos' : 'Tus turnos') +
+    '<div class="two">' + campo('ciDesde', 'Desde', fecha('ciDesde', isoMenos(30))) + campo('ciHasta', 'Hasta', fecha('ciHasta')) + '</div><div id="ciLista"></div>');
+  cargarCierres();
+}
+function cargarCierres() {
+  var d = val('ciDesde'), h = val('ciHasta');
+  $('ciLista').innerHTML = '<div class="load" style="padding:24px 0"><div class="spin"></div></div>';
+  run('listarCierres', [d, h], function (l) {
+    if (!$('ciLista') || d !== val('ciDesde') || h !== val('ciHasta')) return;
+    $('ciLista').innerHTML = l.length ? l.map(tarjetaCierre).join('') : '<div class="empty">No hay turnos en esas fechas.</div>';
+  }, function (e) { if ($('ciLista')) $('ciLista').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+}
+function tarjetaCierre(x) {
+  var f = function (n, v, est) { return '<div class="row"><span>' + n + '</span><strong' + (est ? ' style="color:' + est + '"' : '') + '>' + v + '</strong></div>'; };
+  var e = x.efectivo, dif = x.diferencia;
+  return '<div class="turno"><div style="display:flex;justify-content:space-between;gap:8px"><h3>' + esc(x.jornada.split('-').reverse().join('/')) + '</h3>' +
+    (x.abierto ? '<span class="pill p-amb">Abierto</span>' : dif ? '<span class="pill ' + (dif > 0 ? 'p-amb' : 'p-red') + '">' + (dif > 0 ? 'Sobró ' : 'Faltó ') + pesos(Math.abs(dif)) + '</span>' : '<span class="pill p-grn">Cuadró</span>') + '</div>' +
+    '<div class="note">Abrió ' + esc(x.abre) + ' · ' + esc(x.inicio) + (x.abierto ? '' : '<br>Cerró ' + esc(x.cierra) + ' · ' + esc(x.cierre)) + ' · ' + x.ventas + (x.ventas === 1 ? ' venta' : ' ventas') + '</div>' +
+    f('Empezó con', pesos(x.base)) + f('Ventas en efectivo', '+ ' + pesos(e.ventas)) + (e.abonos ? f('Abonos en efectivo', '+ ' + pesos(e.abonos)) : '') +
+    (e.gastos ? f('Gastos en efectivo', '− ' + pesos(e.gastos)) : '') + (x.retiros ? f('Retiros', '− ' + pesos(x.retiros)) : '') +
+    (x.abierto ? '' : f('Debería haber', pesos(x.esperado)) + f('Terminó con', pesos(x.contado))) +
+    f('En transferencia', pesos(totalTransf(x.transferencias))) + (x.credito ? f('Vendido a crédito', pesos(x.credito)) : '') +
+    (x.notas ? '<p class="note" style="margin:8px 0 0">Nota: ' + esc(x.notas) + '</p>' : '') + '</div>';
+}
+document.addEventListener('change', function (e) { if ((e.target.id === 'ciDesde' || e.target.id === 'ciHasta') && e.target.value) cargarCierres(); });
 function previaCaja() {
   var m = F.mov; if (!m) return;
   var esperado = soloNum(val('cjBase')) + m.ventas + m.abonos - m.gastos - m.pagos - soloNum(val('cjRet'));
@@ -1847,7 +1887,7 @@ function pintarAccs() {
   if ($('accVen')) $('accVen').innerHTML = accs([['venta', '+ Registrar venta'], ['tickets', 'Tickets abiertos' + (nt ? ' (' + nt + ')' : '')], ['pedido', 'Pegar pedido']]);
   if ($('accCom')) $('accCom').innerHTML = adm ? accs([['compra', '+ Registrar compra'], ['pedidoProv', 'Nuevo pedido'], ['proveedores', 'Proveedores']]) : '';
   if ($('accInv')) $('accInv').innerHTML = adm ? accs([['producto', '+ Registrar producto'], ['ajuste', 'Registrar ajuste'], ['categorias', 'Categorías'], ['conteo', 'Conteo físico']]) : '';
-  if ($('accCaja')) $('accCaja').innerHTML = accs([['caja', 'Cierre de caja'], adm ? ['gasto', 'Registrar gasto'] : null, adm ? ['asiento', 'Registrar asiento'] : null]);
+  if ($('accCaja')) $('accCaja').innerHTML = accs([['caja', 'Cierre de caja'], ['cierres', 'Registro de cierres'], adm ? ['gasto', 'Registrar gasto'] : null, adm ? ['asiento', 'Registrar asiento'] : null]);
 }
 function tarjetaRecibo(x) {
   var pill = x.anulado ? '<span class="pill p-red">Anulado</span>' : x.devuelto ? '<span class="pill p-amb">Devolución</span>' : '';
