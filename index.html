@@ -706,6 +706,7 @@ function guardarCliente(btn) {
 
 /* ---------- Compra ---------- */
 function formCompra() {
+  PILA = null;
   var prov = D.proveedores[0] || {};
   F = { tipo: 'compra', lineas: [{}] };
   var h = cabecera('Compra recibida', 'Se registra como recibida y se suma al inventario.');
@@ -714,7 +715,7 @@ function formCompra() {
   h += '<div class="fld"><span class="lb">Pago</span><div class="chips wrap" id="cpCond"><button type="button" class="chip" data-pick="cpCond" data-val="Contado" aria-pressed="' + (prov.condicion !== 'Crédito') + '">De contado</button><button type="button" class="chip" data-pick="cpCond" data-val="Crédito" aria-pressed="' + (prov.condicion === 'Crédito') + '">A crédito</button></div></div>';
   h += '<div class="fld" id="cpMedF"><span class="lb">Medio de pago</span>' + chipsMedio('cpMed', 'Efectivo') + '</div>';
   h += '<div class="sec">Productos</div><button class="btn sec2 full" id="cpScan" type="button" style="margin-bottom:10px">📷 Escanear productos con la cámara</button><div id="cpLineas"></div>';
-  h += '<button class="btn sec2 full" id="cpMas" type="button" style="margin-bottom:14px">+ Agregar otro producto</button>';
+  h += '<div class="acts" style="display:flex;gap:8px;margin:0 0 14px"><button class="btn sec2" id="cpMas" type="button">+ Agregar otro producto</button><button class="btn sec2" data-crearprod="" type="button">+ Crear producto nuevo</button></div>';
   h += '<label class="note" style="display:flex;gap:10px;align-items:center;margin:0 2px 14px"><input type="checkbox" id="cpCostos" checked style="width:22px;height:22px"> Actualizar el costo de los productos con esta compra</label>';
   h += campo('cpNotas', 'Notas (opcional)', entrada('cpNotas', 'autocomplete="off"'));
   h += '<div id="cpTot"></div>' + pie('Guardar compra');
@@ -738,7 +739,7 @@ function infoLinea(i) {
   var p = producto(l.producto);
   el.querySelector('[data-u]').textContent = p ? '(' + p.unidadCompra.toLowerCase() + (p.factor > 1 ? ' de ' + p.factor : '') + ')' : '';
   var t = '';
-  if (l.producto && !p) t = '<span style="color:var(--red)">Elige un producto de la lista.</span>';
+  if (l.producto && !p) t = noEsta(l.producto, i);
   else if (p && l.cantidad > 0) {
     var u = l.cantidad * p.factor;
     t = '= ' + u + ' unidades';
@@ -1170,7 +1171,11 @@ function pintar() {
 
 var tT;
 function toast(t, malo) { var el = $('toast'); el.textContent = t; el.style.background = malo ? 'var(--red)' : 'var(--grn)'; el.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { el.classList.remove('on'); }, Math.min(9000, 3500 + t.length * 30)); }
-function cerrarSheet(forzar) { if (!forzar && F && F.guardando) return; cerrarOv(); pararCamara(); F = null; $('sheet').classList.remove('on'); }
+function cerrarSheet(forzar) {
+  if (!forzar && F && F.guardando) return;
+  if (PILA && !forzar) { volverDeProducto(); return; }   // estaba creando un producto dentro de una compra: vuelve a la compra
+  if (!forzar && F && (F.tipo === 'compra' || F.tipo === 'pedido') && F.lineas.some(function (l) { return l.producto; }) && !confirm('¿Cerrar sin guardar? Se pierden los productos que llevas en ' + (F.tipo === 'compra' ? 'esta compra.' : 'este pedido.'))) return;
+  PILA = null; cerrarOv(); pararCamara(); F = null; $('sheet').classList.remove('on'); }
 
 /* ---------- Eventos ---------- */
 $('nav').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; vista = b.getAttribute('data-v'); window.scrollTo(0, 0); pintar(); });
@@ -1908,7 +1913,7 @@ function escanearCompra() {
     }
     $('camMsg').innerHTML = '<div class="warn">El código <b>' + esc(cod) + '</b> no está registrado.</div>' +
       (admin() ? '<div class="fld" style="margin-top:8px"><label for="ovProd">¿De qué producto es?</label><input class="in" id="ovProd" list="dlProd" autocomplete="off" placeholder="Escribe el nombre"></div>' +
-        '<div id="ovErr"></div><button class="btn sec2 full" type="button" data-ovasig="' + esc(cod) + '">Guardar código y sumar a la compra</button>' : '<p class="note">Pídele al administrador que lo registre.</p>');
+        '<div id="ovErr"></div><button class="btn sec2 full" type="button" data-ovasig="' + esc(cod) + '">Guardar código y sumar a la compra</button><button class="btn sec2 full" type="button" style="margin-top:8px" data-ovnuevo="' + esc(cod) + '">Es un producto nuevo: crearlo</button>' : '<p class="note">Pídele al administrador que lo registre.</p>');
   }, 'compra', true);
 }
 document.addEventListener('click', function (e) {
@@ -1942,6 +1947,50 @@ document.addEventListener('change', function (e) {
   else { F.lineas[i].producto = p.nombre; F.lineas[i].cantidad = (Number(F.lineas[i].cantidad) || 0) + 1; }
   if (!F.lineas.length) F.lineas.push({});
   pintarLineas();
+});
+
+/* ================= Crear un producto sin salir de la compra o del pedido ================= */
+var PILA = null;   // la compra a medias se guarda aparte, tal como estaba, mientras se crea el producto
+function noEsta(nom, i) {
+  return '<span style="color:var(--red)">' + (/^\d{6,}$/.test(String(nom).trim()) ? 'Ese código no está registrado.' : 'No está en la lista.') + '</span> <button class="mini" type="button" data-crearprod="' + i + '" style="margin-left:6px">+ Crearlo</button>';
+}
+function crearProductoDesde(i, barras) {
+  if (!F || (F.tipo !== 'compra' && F.tipo !== 'pedido')) return;
+  if (i < 0 && !barras) { i = F.lineas.map(function (l) { return l.producto || ''; }).indexOf(''); if (i < 0) { F.lineas.push({}); i = F.lineas.length - 1; } }
+  var l = i >= 0 ? F.lineas[i] : {}, nom = String(l.producto || '').trim();
+  if (/^\d{6,}$/.test(nom)) { barras = nom; nom = ''; }
+  var pn = $('panel'), s = { F: F, i: i, barras: barras || '', top: pn.scrollTop, nodos: document.createDocumentFragment() };
+  while (pn.firstChild) s.nodos.appendChild(pn.firstChild);
+  formProducto(''); PILA = s; F.desde = true;
+  $('shTitle').textContent = 'Producto nuevo';
+  pn.querySelector('.ph .note').textContent = 'Al crearlo vuelves a ' + (s.F.tipo === 'compra' ? 'la compra' : 'el pedido') + ', con todo lo que llevas.' + (s.barras ? ' Código de barras: ' + s.barras + '.' : '');
+  var x = pn.querySelector('.ph .x'); x.textContent = '←'; x.setAttribute('aria-label', 'Volver');
+  $('fOk').textContent = 'Crear y volver a ' + (s.F.tipo === 'compra' ? 'la compra' : 'el pedido');
+  $('pdNom').value = nom; costoDeLinea(); $(nom ? 'pdCat' : 'pdNom').focus();
+}
+/* Si la línea ya tiene cantidad y costo total, el costo por unidad sale solo. */
+function costoDeLinea() {
+  if (!PILA || !F || !F.desde || F.costoTocado || PILA.i < 0) return;
+  var l = PILA.F.lineas[PILA.i] || {}, u = (l.cantidad || 0) * (Number(val('pdFac')) || 1);
+  if (l.costoTotal > 0 && u > 0) { $('pdCos').value = pesos(Math.round(l.costoTotal / u)); sugerencia(); }
+}
+function volverDeProducto(p) {
+  var s = PILA, pn = $('panel'); PILA = null; if (!s) return;
+  pn.innerHTML = ''; pn.appendChild(s.nodos); F = s.F;
+  if (p && s.i >= 0) F.lineas[s.i].producto = p.nombre;
+  if (F.tipo === 'compra') { if (p && s.i < 0) sumarCompra(p); pintarLineas(); } else pintarLineasPedido();
+  pn.scrollTop = s.top;
+  if (p) toast(p.nombre + ' creado y agregado a ' + (F.tipo === 'compra' ? 'la compra.' : 'el pedido.'));
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-crearprod],[data-ovnuevo]'); if (!b) return;
+  if (b.hasAttribute('data-ovnuevo')) { var c = b.getAttribute('data-ovnuevo'); cerrarOv(); crearProductoDesde(-1, c); return; }
+  var v = b.getAttribute('data-crearprod'); crearProductoDesde(v === '' ? -1 : Number(v));
+});
+document.addEventListener('input', function (e) {
+  if (!PILA || !F || !F.desde) return;
+  if (e.target.id === 'pdCos') F.costoTocado = true;
+  if (e.target.id === 'pdFac') costoDeLinea();
 });
 
 /* ================= Producto nuevo / editar ================= */
@@ -2147,6 +2196,7 @@ function verCompra(i) {
 var PED = null;
 function provInfo(cod) { return (D.proveedoresInfo || []).filter(function (p) { return p.codigo === cod; })[0] || (D.proveedores || []).filter(function (p) { return p.codigo === cod; })[0] || {}; }
 function formPedido(p) {
+  PILA = null;
   var provs = (D.proveedoresInfo || D.proveedores || []).filter(function (x) { return x.estado !== 'Inactivo'; });
   var pv = p ? p.proveedor : (provs[0] || {}).codigo;
   F = { tipo: 'pedido', id: p ? p.id : '', lineas: p ? p.lineas.map(function (l) { return { producto: l.nombre, cant: l.cant }; }) : [{}] };
@@ -2154,7 +2204,7 @@ function formPedido(p) {
   h += campo('pdProv', 'Proveedor', '<select class="in" id="pdProv">' + opciones(provs.map(function (x) { return { v: x.codigo, t: x.nombre }; }), pv) + '</select>');
   h += campo('pdEnt', 'Entrega esperada (opcional)', '<input class="in" id="pdEnt" type="date" min="' + D.hoy + '" value="' + esc(p && p.entrega || '') + '">');
   h += '<button class="btn sec2 full" id="pdSug" type="button" style="margin:4px 0 10px">Sugerir lo que hay que pedir a este proveedor</button><div id="pdSugInfo"></div>';
-  h += '<div class="sec">Productos</div><div id="pdLineas"></div><button class="btn sec2 full" id="pdMas" type="button" style="margin-bottom:14px">+ Agregar producto</button>';
+  h += '<div class="sec">Productos</div><div id="pdLineas"></div><div class="acts" style="display:flex;gap:8px;margin:0 0 14px"><button class="btn sec2" id="pdMas" type="button">+ Agregar producto</button><button class="btn sec2" data-crearprod="" type="button">+ Crear producto nuevo</button></div>';
   h += campo('pdNotas', 'Notas para el proveedor (opcional)', entrada('pdNotas', 'autocomplete="off" value="' + esc(p && p.notas || '') + '"'));
   h += '<div id="pdTot"></div>' + pie(p ? 'Guardar cambios' : 'Guardar pedido');
   abrirPanel(h);
@@ -2172,7 +2222,7 @@ function infoLineaPedido(i) {
   var l = F.lineas[i], el = document.querySelector('.line[data-pi="' + i + '"]'); if (!el) return;
   var p = producto(l.producto), t = '';
   el.querySelector('[data-pu]').textContent = p ? '(' + p.unidadCompra.toLowerCase() + (p.factor > 1 ? ' de ' + p.factor : '') + ')' : '';
-  if (l.producto && !p) t = '<span style="color:var(--red)">Elige un producto de la lista.</span>';
+  if (l.producto && !p) t = noEsta(l.producto, i);
   else if (p) t = 'Stock ' + p.stock + (transitoDe(p.codigo) ? ' · en camino ' + transitoDe(p.codigo) : '') + ' · mínimo ' + (p.stockMin || 0) + (l.cant > 0 ? ' · = ' + l.cant * p.factor + ' und · aprox. ' + pesos(l.cant * p.factor * p.costo) : '');
   el.querySelector('[data-pinfo]').innerHTML = t;
   var tot = F.lineas.reduce(function (s, x) { var q = producto(x.producto); return s + (q && x.cant > 0 ? x.cant * q.factor * q.costo : 0); }, 0);
@@ -2777,7 +2827,8 @@ function guardarProducto(btn) {
     unidadCompra: val('pdUC'), factor: Number(val('pdFac')), stockMin: soloNum(val('pdMin')), retornable: ret, envase: ret ? val('pdEnv') : '',
     nombreWeb: web ? val('pdNW').trim() : '', categoriaWeb: web ? val('pdCW') : '', notaWeb: web ? val('pdNtW').trim() : '' };
   if ($('pdEst')) d.estado = val('pdEst');
-  enviar('guardarProducto', d, btn, function (r) { var q = D.productos.filter(function (x) { return x.codigo === (F.codigo || r.codigo); })[0]; if (q) abrirProducto(q.nombre); else cerrarSheet(true); });
+  if (PILA && F.desde && PILA.barras) d.barras = PILA.barras;
+  enviar('guardarProducto', d, btn, function (r) { var q = D.productos.filter(function (x) { return x.codigo === (F.codigo || r.codigo); })[0]; if (PILA && F.desde) volverDeProducto(q); else if (q) abrirProducto(q.nombre); else cerrarSheet(true); });
 }
 document.addEventListener('click', function (e) {
   var t = e.target, b;
