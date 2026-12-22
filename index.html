@@ -646,7 +646,7 @@ function previaCredito() {
     var c = clientePorNombre(val('crCli'));
     if (c) {
       info = '<p class="note">Debe hoy ' + pesos(c.saldo) + ' · plazo ' + (c.plazo || 15) + ' días → vence el ' + fechaCorta(masDias(fch, c.plazo || 15)) + '.</p>';
-      if (c.cupo && c.saldo + v > c.cupo) info += '<div class="warn">Con este crédito queda debiendo ' + pesos(c.saldo + v) + ', por encima de su cupo de ' + pesos(c.cupo) + '.</div>';
+      if (c.saldo + v > c.cupo) info += '<div class="warn">Con este crédito queda debiendo ' + pesos(c.saldo + v) + ', por encima de su cupo de ' + pesos(c.cupo) + '.</div>';
     } else if (val('crCli')) info = '<div class="warn">No encuentro ese cliente. Elígelo de la lista o toca "Es un cliente nuevo".</div>';
   }
   $('crInfo').innerHTML = info;
@@ -1522,7 +1522,7 @@ function previaCobro() {
   var fia = pg.filter(function (p) { return p.medio === 'Crédito cliente'; })[0];
   if (fia) {
     var c = clientePorNombre(val('cbCli'));
-    if (c) { h += '<p class="note">' + esc(c.nombre) + ' debe hoy ' + pesos(c.saldo) + '. Se fían ' + pesos(fia.valor) + '. Plazo ' + (c.plazo || 15) + ' días.</p>'; if (c.cupo && c.saldo + fia.valor > c.cupo) h += '<div class="warn">Con esta venta queda debiendo ' + pesos(c.saldo + fia.valor) + ', por encima de su cupo de ' + pesos(c.cupo) + '.' + (admin() ? '' : ' Solo el administrador puede autorizarlo.') + '</div>'; }
+    if (c) { h += '<p class="note">' + esc(c.nombre) + ' debe hoy ' + pesos(c.saldo) + '. Se fían ' + pesos(fia.valor) + '. Plazo ' + (c.plazo || 15) + ' días.</p>'; if (c.saldo + fia.valor > c.cupo) h += '<div class="warn">Con esta venta queda debiendo ' + pesos(c.saldo + fia.valor) + ', por encima de su cupo de ' + pesos(c.cupo) + '.' + (admin() ? '' : ' Solo el administrador puede autorizarlo.') + '</div>'; }
   }
   $('cbRes').innerHTML = h;
   $('fOk').textContent = 'Cobrar ' + pesos(t);
