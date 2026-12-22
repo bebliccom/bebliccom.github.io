@@ -346,7 +346,7 @@ var RPC = {
   recibosDelDia: ['recibos_del_dia', ['p_dia']], anularVenta: ['anular_venta', ['p_numero', 'p_motivo']],
   devolverProductos: ['devolver_productos', ['p_numero', 'p_items', 'p_motivo']], ticketsAbiertos: ['tickets_abiertos', []],
   guardarTicket: ['guardar_ticket', ['t']], cancelarTicket: ['cancelar_ticket', ['p_id', 'p_motivo']],
-  pedidosWeb: ['pedidos_web_lista', []], cancelarPedidoWeb: ['cancelar_pedido_web', ['p_id']], estadoPedidoWeb: ['estado_pedido_web', ['p_id', 'p_estado']], cuentasWeb: ['cuentas_web_lista', []], claveWeb: ['clave_temporal_web', ['p_id']], cambiarCupo: ['cambiar_cupo', ['p_cliente', 'p_cupo', 'p_plazo']], revisarCuenta: ['revisar_cuenta_web', ['p_id', 'p_aprobar', 'p_cupo', 'p_motivo']], editarCuenta: ['editar_cuenta_web', ['p_id', 'c']], pushClave: ['push_clave', []], pushGuardar: ['push_guardar', ['s']], pushQuitar: ['push_quitar', ['p_endpoint']], pushPrueba: ['push_prueba', []], vincularWeb: ['vincular_cuenta_web', ['p_id', 'p_cliente']], abonosWeb: ['abonos_web_lista', []], resolverAbonoWeb: ['resolver_abono_web', ['p_id', 'p_valor', 'p_motivo']],
+  pedidosWeb: ['pedidos_web_lista', []], cancelarPedidoWeb: ['cancelar_pedido_web', ['p_id']], estadoPedidoWeb: ['estado_pedido_web', ['p_id', 'p_estado']], cuentasWeb: ['cuentas_web_lista', []], claveWeb: ['clave_temporal_web', ['p_id']], cambiarCupo: ['cambiar_cupo', ['p_cliente', 'p_cupo', 'p_plazo']], revisarCuenta: ['revisar_cuenta_web', ['p_id', 'p_aprobar', 'p_cupo', 'p_motivo']], editarCuenta: ['editar_cuenta_web', ['p_id', 'c']], usuariosLista: ['usuarios_lista', []], usuarioActivar: ['usuario_activar', ['p_id', 'p_activo']], pushClave: ['push_clave', []], pushGuardar: ['push_guardar', ['s']], pushQuitar: ['push_quitar', ['p_endpoint']], pushPrueba: ['push_prueba', []], vincularWeb: ['vincular_cuenta_web', ['p_id', 'p_cliente']], abonosWeb: ['abonos_web_lista', []], resolverAbonoWeb: ['resolver_abono_web', ['p_id', 'p_valor', 'p_motivo']],
   guardarCliente: ['guardar_cliente', ['c']], registrarCredito: ['registrar_credito', ['c']], registrarAbono: ['registrar_abono', ['a']],
   registrarCompra: ['registrar_compra', ['c']], registrarAjuste: ['registrar_ajuste', ['a']], registrarConteo: ['registrar_conteo', ['c']],
   registrarGasto: ['registrar_gasto', ['g']], datosCaja: ['datos_caja', ['p_fecha']], registrarCaja: ['registrar_caja', ['c']], listarCierres: ['listar_cierres', ['p_desde', 'p_hasta']],
@@ -1326,10 +1326,68 @@ $('usr').addEventListener('click', function () {
   F = null;
   abrirPanel(cabecera(D.usuario.nombre, esc(D.usuario.rol)) + '<p class="note">Sal de tu usuario al terminar el turno para que la siguiente persona entre con su PIN.</p>' +
     (COLA.length ? '<div class="warn">Tienes ' + COLA.length + ' venta(s) sin enviar. Conéctate a internet antes de salir.</div>' : '') +
-    '<div id="pushCaja"></div><button class="btn full" id="btnSalir">Salir</button>');
+    '<div id="pushCaja"></div>' + (admin() ? '<button class="btn sec2 full" id="btnUsuarios" style="margin-bottom:8px">Usuarios de la app</button>' : '') + '<button class="btn full" id="btnSalir">Salir</button>');
   pintarPush();
 });
 document.addEventListener('click', function (e) { if (e.target.id === 'btnSalir') { e.target.disabled = true; pushAlSalir().then(function () { salir(); }); } });
+
+/* ================= Usuarios de la app (administrador) ================= */
+var US = null;
+function enUsuarios(d) {   // crear y cambiar PIN se hacen en el servidor
+  return sb.auth.getSession().then(function (r) {
+    var t = r.data && r.data.session && r.data.session.access_token; if (!t) throw new Error('Tu sesión terminó. Vuelve a entrar.');
+    return fetch(BEB_CONFIG.url + '/functions/v1/usuarios', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: BEB_CONFIG.anonKey, Authorization: 'Bearer ' + t }, body: JSON.stringify(d) });
+  }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || 'No se pudo guardar. Intenta de nuevo.'); return j; }); },
+    function (e) { throw /fetch|network|Load failed/i.test(msgErr(e)) ? new Error('Sin conexión a internet.') : e; });
+}
+function listaUsuarios() {
+  F = null;
+  abrirPanel(cabecera('Usuarios de la app', 'Quién puede entrar con PIN') + '<button class="btn full" id="usNuevo" style="margin-bottom:12px">+ Agregar vendedor</button><div id="usLista"><div class="empty">Buscando usuarios…</div></div>');
+  run('usuariosLista', [], pintarUsuarios, function (e) { if ($('usLista')) $('usLista').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+}
+function pintarUsuarios(l) {
+  US = l; if (!$('usLista')) return;
+  $('usLista').innerHTML = l.map(function (u) {
+    var ad = u.rol === 'Administrador';
+    return '<div class="box" style="margin-bottom:10px"><p style="display:flex;justify-content:space-between;gap:8px;margin:0"><b>' + esc(u.nombre) + (u.yo && u.nombre !== u.rol ? ' (tú)' : '') + '</b><span class="pill ' + (u.activo ? 'p-grn' : 'p-gry') + '">' + (u.activo ? 'Activo' : 'Desactivado') + '</span></p>' +
+      '<p class="note" style="margin:4px 0 8px">' + esc(u.rol) + (u.ultimo ? ' · último ingreso con PIN ' + esc(u.ultimo) : ' · no ha entrado') + '</p>' +
+      (u.activo ? (!ad || u.yo ? '<div class="' + (ad ? '' : 'duo') + '"><button class="btn sec2' + (ad ? ' full' : '') + '" data-uspin="' + esc(u.id) + '">Cambiar PIN</button>' + (ad ? '' : '<button class="btn sec2" data-usoff="' + esc(u.id) + '">Desactivar</button>') + '</div>' : '') :
+        '<button class="btn sec2 full" data-uson="' + esc(u.id) + '">Volver a activar</button>') + '</div>';
+  }).join('') + '<p class="note">Al desactivar a alguien deja de poder usar la app. Sus ventas quedan guardadas con su nombre.</p>';
+}
+function campoPin(id, etq, auto) { return campo(id, etq, entrada(id, 'type="password" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="' + auto + '"')); }
+function formUsuario(u) {
+  F = { tipo: 'usuario', u: u };
+  abrirPanel(cabecera(u ? 'Cambiar PIN' : 'Agregar vendedor', u ? esc(u.nombre) : 'Entra a la app eligiendo su nombre') +
+    (u ? '' : campo('usNom', 'Nombre', entrada('usNom', 'maxlength="30" autocomplete="off" autocapitalize="words" placeholder="Ej: Juan Pérez"'))) +
+    (u && u.yo ? campoPin('usAct', 'Tu PIN actual', 'current-password') : '') + campoPin('usPin', u ? 'PIN nuevo (6 números)' : 'PIN (6 números)', 'new-password') + campoPin('usPin2', 'Repite el PIN', 'new-password') +
+    '<p class="note">' + (u ? (u.yo ? 'Tus otros dispositivos tendrán que entrar con el PIN nuevo; este sigue abierto.' : 'Tendrá que volver a entrar con el PIN nuevo. Un dispositivo que ya esté abierto puede tardar hasta una hora en pedirlo; si es urgente, desactívalo.') : 'Que la persona escriba su PIN y no lo comparta: así se sabe quién hizo cada venta. No uses fechas ni números seguidos.') + '</p>' +
+    '<div id="fErr"></div><button class="btn full" id="usOk">' + (u ? 'Guardar PIN' : 'Agregar') + '</button><button class="btn sec2 full" id="usNo" style="margin-top:8px">Volver</button>');
+}
+function guardarUsuario(b) {
+  var f = F, u = f.u, pin = val('usPin'), er = function (t) { $('fErr').innerHTML = '<div class="err" role="alert">' + esc(t) + '</div>'; }, nom = u ? '' : val('usNom').trim();
+  if (!u && nom.length < 2) return er('Escribe el nombre.');
+  if (u && u.yo && !/^\d{6}$/.test(val('usAct'))) return er('Escribe tu PIN actual.');
+  if (!/^\d{6}$/.test(pin)) return er('El PIN debe tener 6 números.');
+  if (pin !== val('usPin2')) return er('Los dos PIN no coinciden.');
+  b.disabled = true; b.textContent = 'Guardando…'; f.guardando = true; $('fErr').innerHTML = '';
+  enUsuarios(u ? { accion: 'pin', id: u.id, pin: pin, actual: u.yo ? val('usAct') : '' } : { accion: 'crear', nombre: nom, pin: pin }).then(function (r) {
+    f.guardando = false; toast(u ? 'PIN cambiado.' + (r.cerradas === false ? ' No se pudieron cerrar sus sesiones abiertas.' : '') : nom + ' ya puede entrar con su PIN.'); listaUsuarios();
+  }, function (e) { f.guardando = false; b.disabled = false; b.textContent = u ? 'Guardar PIN' : 'Agregar'; er(msgErr(e)); });
+}
+document.addEventListener('click', function (e) {
+  var t = e.target, b = t.closest && t.closest('[data-uspin],[data-usoff],[data-uson]');
+  if (t.id === 'btnUsuarios' || t.id === 'usNo') return listaUsuarios();
+  if (t.id === 'usNuevo') return formUsuario(null);
+  if (t.id === 'usOk' && F && F.tipo === 'usuario') return guardarUsuario(t);
+  if (!b) return;
+  var id = b.getAttribute('data-uspin'); if (id) return formUsuario((US || []).filter(function (u) { return u.id === id; })[0]);
+  var on = b.hasAttribute('data-uson'); id = b.getAttribute(on ? 'data-uson' : 'data-usoff');
+  if (!on && !b.getAttribute('data-seguro')) { b.setAttribute('data-seguro', '1'); b.textContent = 'Sí, desactivar'; return; }
+  b.disabled = true;
+  run('usuarioActivar', [id, on], function (l) { toast(on ? 'Usuario activado. Entra con el mismo PIN.' : 'Usuario desactivado.'); pintarUsuarios(l); }, function (x) { b.disabled = false; toast(msgErr(x), true); });
+});
+document.addEventListener('input', function (e) { if (/^us(Act|Pin2?)$/.test(e.target.id)) e.target.value = e.target.value.replace(/\D/g, ''); });
 
 /* ================= Notificaciones en el dispositivo ================= */
 var PUSH = { sub: null, listo: false };
