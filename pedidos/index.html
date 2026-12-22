@@ -1,6 +1,10 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bebliccom · Pedidos</title>
 <meta name="theme-color" content="#2B2B2B">
+<meta name="description" content="Bebidas, licores y comestibles a domicilio en Apartadó.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Bebliccom"><meta property="og:title" content="Bebliccom · Pedidos">
+<meta property="og:description" content="Bebidas, licores y comestibles a domicilio en Apartadó.">
+<meta property="og:image" content="https://bebliccom.github.io/logo-512.png"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="../logo-192.png">
 <link rel="apple-touch-icon" href="../logo-apple-180.png">
@@ -77,6 +81,7 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 #gate .box2{max-width:420px;display:flex;flex-direction:column;align-items:center;gap:14px}#gate.hide{display:none}
 #gate h2{margin:0;font-size:22px}
 .card.multi{flex-direction:column;align-items:stretch;gap:8px}.opc{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #ECE4D2;padding-top:8px}.opc .etq{font-size:13px;color:#5A5A5A;font-weight:600}.opc .price{margin-top:0}
+.rimg{display:block;width:100%;max-width:420px;height:auto;margin:0 auto;border-radius:14px;border:1px solid #ECE4D2;background:#fff}#ok .panel>*,#rec .panel>*{flex:none}#rec{z-index:60;background:#2B2B2B}
 </style></head><body>
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gt"><div class="box2">
 <svg width="96" height="70" aria-hidden="true" viewBox="0 0 150 110"><g fill="none" stroke="#F7F1E3" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 48 h32 l-4 54 h-24 z"/><path d="M12 48 h36"/><path d="M34 48 l6 -20 h8"/><path d="M104 42 h32 l-3 60 h-26 z"/><path d="M104 42 l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7"/></g><path d="M68 6 h14 v16 c0 6 12 10 12 22 v52 a6 6 0 0 1 -6 6 h-26 a6 6 0 0 1 -6 -6 v-52 c0 -12 12 -16 12 -22 z" fill="#D4AF37"/><rect x="61" y="50" width="28" height="31" rx="4" fill="#2B2B2B"/><path d="M38.08 78.33Q38.08 80.75 36.41 82.13Q34.74 83.5 31.72 83.5H22.32V64.5H31.43Q34.34 64.5 35.99 65.79Q37.65 67.09 37.65 69.43Q37.65 71.1 36.78 72.22Q35.9 73.34 34.44 73.74Q36.12 74.12 37.1 75.4Q38.08 76.68 38.08 78.33ZM27.6 72.05H30.27Q32.26 72.05 32.26 70.4Q32.26 68.7 30.27 68.7H27.6ZM32.67 77.57Q32.67 76.71 32.14 76.25Q31.61 75.79 30.64 75.79H27.6V79.24H30.67Q32.67 79.24 32.67 77.57Z" fill="#F7F1E3"/><path d="M75.09 70.96H80.99V75H69.81V56H75.09Z" fill="#D4AF37"/><path d="M120.18 64.25Q123.77 64.25 126.21 66.17Q128.66 68.08 129.37 71.38H123.63Q123.11 70.29 122.2 69.72Q121.29 69.15 120.1 69.15Q118.25 69.15 117.14 70.46Q116.04 71.78 116.04 73.99Q116.04 76.22 117.14 77.54Q118.25 78.85 120.1 78.85Q121.29 78.85 122.2 78.28Q123.11 77.71 123.63 76.62H129.37Q128.66 79.92 126.21 81.83Q123.77 83.75 120.18 83.75Q117.35 83.75 115.17 82.51Q113 81.28 111.81 79.06Q110.63 76.84 110.63 73.99Q110.63 71.16 111.81 68.94Q113 66.72 115.17 65.49Q117.35 64.25 120.18 64.25Z" fill="#F7F1E3"/></svg>
@@ -139,12 +144,21 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 <p class="legal" style="margin:0">Pedidos de licor solo para mayores de 18 años; al entregar podemos pedir tu documento. El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad.</p>
 </div></div>
 <div class="sheet" id="ok" role="dialog" aria-modal="true" aria-labelledby="okt"><div class="panel" style="text-align:center;align-items:center">
-<div style="font-size:44px;line-height:1">✅</div>
 <h2 id="okt" style="margin:0;font-family:Poppins,sans-serif;font-size:22px">¡Listo! Abrimos WhatsApp con tu pedido</h2>
 <p class="small" id="okRes"></p>
+<img class="rimg" id="okImg" alt="Recibo de tu pedido" hidden>
+<button class="btn" id="okComp" style="width:100%" hidden>Enviar imagen del recibo</button>
+<p class="small" id="okAy" role="status" hidden></p>
 <p class="small">Si WhatsApp no se abrió o no alcanzaste a enviar el mensaje, tócalo de nuevo:</p>
 <a class="btn dark" id="reenviar" href="#" target="_blank" rel="noopener" style="width:100%">Reenviar pedido</a>
-<button class="btn" id="otro" style="width:100%">Hacer otro pedido</button>
+<button class="btn ghost" id="otro" style="width:100%">Hacer otro pedido</button>
+</div></div>
+<div class="sheet" id="rec" role="dialog" aria-modal="true" aria-labelledby="rect"><div class="panel" style="text-align:center;align-items:center">
+<h2 id="rect" style="margin:0;font-family:Poppins,sans-serif;font-size:22px">Recibo del pedido</h2>
+<p class="small" id="recMsg" role="status">Cargando el recibo…</p>
+<img class="rimg" id="recImg" alt="Recibo del pedido" hidden>
+<button class="btn" id="recComp" style="width:100%" hidden>Compartir imagen</button>
+<button class="btn ghost" id="recIr" style="width:100%">Ir a la tienda</button>
 </div></div>
 
 <script>
@@ -228,17 +242,71 @@ function mensaje(){var l=lineas(),t=0,m=['Hola Bebliccom, quiero hacer este pedi
  m.push('','Subtotal: '+fmt(t),'Nombre: '+$('fNom').value.trim(),'Entrega: '+tipo+(tipo==='Domicilio'?' — '+$('fDir').value.trim():''),'Pago: '+$('fPago').value);
  var nota=$('fNota').value.trim();if(nota)m.push('Nota: '+nota);
  m.push('','Código del pedido: '+cod);
+ if(l.length)m.push('','Ver recibo: '+enlaceRecibo(l));
  $('enviar').href='https://wa.me/573116054569?text='+encodeURIComponent(m.join('\n'))}
 $('enviar').onclick=function(e){var err=$('err');
  if(!lineas().length){err.textContent='Agrega al menos un producto.';e.preventDefault();return}
  if(!$('fNom').value.trim()){err.textContent='Escribe tu nombre.';$('fNom').focus();e.preventDefault();return}
  if(tipo==='Domicilio'&&!$('fDir').value.trim()){err.textContent='Escribe la dirección y el barrio.';$('fDir').focus();e.preventDefault();return}
  err.textContent='';mensaje();try{localStorage.setItem('bebliccomDatos',JSON.stringify({nom:$('fNom').value.trim(),dir:$('fDir').value.trim()}))}catch(x){}
- var href=$('enviar').href,l=lineas(),u=0,t=0;l.forEach(function(x){u+=x.n;t+=x.n*x.precio});
+ var href=$('enviar').href,l=lineas(),u=0,t=0,ped={lineas:l,fecha:new Date(),tipo:tipo,nombre:$('fNom').value.trim(),dir:tipo==='Domicilio'?$('fDir').value.trim():'',pago:$('fPago').value,nota:$('fNota').value.trim()};l.forEach(function(x){u+=x.n;t+=x.n*x.precio});
  try{localStorage.setItem('bebliccomUltimo',href)}catch(x){}
- setTimeout(function(){$('reenviar').href=href;$('okRes').textContent=u+(u==1?' producto':' productos')+' · '+fmt(t)+' + domicilio';
+ setTimeout(function(){$('reenviar').href=href;$('okRes').textContent=u+(u==1?' producto':' productos')+' · '+fmt(t)+(ped.tipo==='Domicilio'?' + domicilio':'');mostrarRecibo(ped,'ok');
   cart={};guardar();$('fNota').value='';sh.classList.remove('on');pintar();items();$('ok').classList.add('on')},300)};
 $('otro').onclick=function(){$('ok').classList.remove('on');$('main').scrollTop=0};
+
+// Recibo del pedido: se dibuja en el celular. El enlace lleva solo productos, cantidades y precios (nunca nombre ni dirección).
+function enlaceRecibo(l){return 'https://bebliccom.github.io/pedidos/#r='+Math.floor(Date.now()/60000).toString(36)+(tipo==='Domicilio'?'d':'l')+','+
+ l.map(function(x){var q=x.k.split('|');return q[0]+'.'+x.n+(q[1]||'')+'.'+x.precio}).join(',')}
+function leerRecibo(h){var m=/^#r=([0-9a-z]{4,8})([dl]),([A-Za-z0-9.,-]+)$/.exec(h||'');if(!m)return null;
+ var l=[];m[3].split(',').slice(0,80).forEach(function(t){var q=/^([A-Z]{2,4}-\d{1,5})\.(\d{1,3})([cs]?)\.(\d{1,7})$/.exec(t);if(q)l.push({k:q[1]+(q[3]?'|'+q[3]:''),cod:q[1],n:+q[2],precio:+q[4]})});
+ return l.length?{lineas:l,fecha:new Date(parseInt(m[1],36)*60000),tipo:m[2]==='d'?'Domicilio':'Recojo en el local'}:null}
+function dibujarRecibo(o,logo){
+ var W=720,M=40,c=document.createElement('canvas'),x=c.getContext('2d'),ops=[],y=0,t=0;
+ function f(w,z,p){return w+' '+z+'px '+(p?'Poppins':'Inter')+', system-ui, sans-serif'}
+ function partir(s,font,an){x.font=font;var r=[],a='';String(s).split(/\s+/).forEach(function(w){
+   while(x.measureText(w).width>an){var i=w.length;while(i>1&&x.measureText(w.slice(0,i)).width>an)i--;if(a){r.push(a);a=''}r.push(w.slice(0,i));w=w.slice(i)}
+   var b=a?a+' '+w:w;if(a&&x.measureText(b).width>an){r.push(a);a=w}else a=b});if(a)r.push(a);return r}
+ function txt(s,px,font,col,al){var yy=y;ops.push(function(){x.font=font;x.fillStyle=col;x.textAlign=al||'left';x.fillText(s,px,yy)})}
+ function raya(){var yy=y;ops.push(function(){x.fillStyle='#E4DAC4';x.fillRect(M,yy,W-2*M,2)})}
+ ops.push(function(){x.fillStyle='#2B2B2B';x.fillRect(0,0,W,120);if(logo)x.drawImage(logo,M,26,93,68)});
+ y=76;txt('bebliccom',M+110,f(800,40,1),'#F7F1E3');
+ y=172;txt('Recibo del pedido',M,f(800,30,1),'#2B2B2B');
+ y+=34;txt(o.fecha.toLocaleString('es-CO',{day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'}),M,f(400,21),'#5A5A5A');
+ y+=26;raya();y+=42;
+ o.lineas.forEach(function(l){var v=l.n*l.precio;t+=v;
+  txt(fmt(v),W-M,f(700,24),'#2B2B2B','right');txt(l.n+' ×',M,f(700,24),'#8A6D1D');
+  partir(l.nombre,f(600,24),W-2*M-70-150).forEach(function(s,i){if(i)y+=30;txt(s,M+70,f(600,24),'#2B2B2B')});
+  y+=28;txt(fmt(l.precio)+' c/u',M+70,f(400,20),'#5A5A5A');y+=44});
+ y-=16;raya();y+=50;
+ txt('Subtotal',M,f(800,30,1),'#2B2B2B');txt(fmt(t),W-M,f(800,34,1),'#2B2B2B','right');
+ if(o.tipo==='Domicilio'){y+=36;txt('Domicilio',M,f(400,22),'#5A5A5A');txt('por confirmar',W-M,f(400,22),'#5A5A5A','right')}
+ y+=30;raya();y+=10;
+ [['Nombre',o.nombre],['Entrega',o.tipo+(o.dir?' — '+o.dir:'')],['Pago',o.pago],['Nota',o.nota]].forEach(function(d){if(!d[1])return;
+  y+=32;txt(d[0],M,f(600,22),'#8A6D1D');partir(d[1],f(400,22),W-2*M-110).forEach(function(s,i){if(i)y+=29;txt(s,M+110,f(400,22),'#2B2B2B')})});
+ y+=52;partir('Resumen del pedido, no es comprobante de pago. Bebliccom confirma existencias y total por WhatsApp: 311 605 4569.',f(400,18),W-2*M).forEach(function(s,i){if(i)y+=25;txt(s,M,f(400,18),'#5A5A5A')});
+ y+=34;var H=y,k=1.5;c.width=W*k;c.height=H*k;x.scale(k,k);x.fillStyle='#fff';x.fillRect(0,0,W,H);ops.forEach(function(q){q()});return c}
+var ARCH={};
+function mostrarRecibo(o,id){
+ var im=$(id+'Img'),bt=$(id+'Comp'),ay=$(id==='ok'?'okAy':'recMsg');ARCH[id]=null;im.hidden=bt.hidden=true;if(id==='ok')ay.hidden=true;
+ var svg=document.querySelector('.brand svg').cloneNode(true);svg.setAttribute('xmlns','http://www.w3.org/2000/svg');svg.setAttribute('width','279');svg.setAttribute('height','205');
+ var lg=new Promise(function(z){var i=new Image();i.onload=function(){z(i)};i.onerror=function(){z(null)};i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg))});
+ var fu=document.fonts&&document.fonts.load?Promise.all(['800 30px Poppins','400 20px Inter','600 20px Inter','700 20px Inter'].map(function(q){return document.fonts.load(q)})).catch(function(){}):null;
+ var tope=new Promise(function(z){setTimeout(z,2500)});
+ return Promise.all([lg,Promise.race([Promise.resolve(fu),tope])]).then(function(v){dibujarRecibo(o,v[0]).toBlob(function(b){if(!b)return;
+  if(im.src)URL.revokeObjectURL(im.src);im.src=URL.createObjectURL(b);im.hidden=false;
+  try{ARCH[id]=new File([b],'Pedido Bebliccom.png',{type:'image/png'})}catch(e){}
+  var puede=ARCH[id]&&navigator.canShare&&navigator.share&&navigator.canShare({files:[ARCH[id]]});
+  bt.hidden=false;bt.textContent=puede?(id==='ok'?'Enviar imagen del recibo':'Compartir imagen'):'Guardar imagen del recibo';
+  if(id==='ok'){ay.hidden=false;ay.textContent=puede?'Primero envía el mensaje. Después toca el botón, elige WhatsApp y el chat de Bebliccom.':'Guárdala y adjúntala en el chat de Bebliccom si quieres.'}
+  bt.onclick=function(){if(puede)navigator.share({files:[ARCH[id]]}).catch(function(){});
+   else{var a=document.createElement('a');a.href=im.src;a.download='Pedido Bebliccom.png';document.body.appendChild(a);a.click();a.remove()}}},'image/png')})}
+var RECIBO=null;
+function abrirRecibo(){RECIBO=leerRecibo(location.hash);$('rec').classList.toggle('on',!!RECIBO);if(RECIBO){$('recImg').hidden=$('recComp').hidden=true;$('recMsg').textContent='Cargando el recibo…';if(productos.length)pintarRecibo()}}
+function pintarRecibo(){if(!RECIBO)return;RECIBO.lineas.forEach(function(l){var o=porOpc[l.k],p=productos.filter(function(z){return z.codigo===l.cod})[0];l.nombre=o?o.nombre:p?p.nombre:'Producto '+l.cod});
+ mostrarRecibo(RECIBO,'rec');$('recMsg').textContent='Precios del momento en que se envió el pedido.'}
+$('recIr').onclick=function(){history.replaceState(null,'',location.pathname);abrirRecibo()};
+window.addEventListener('hashchange',abrirRecibo);
 
 // Datos
 function cargar(lista,fecha){productos=lista.filter(function(p){return ORDEN.indexOf(p.categoria)>=0});
@@ -249,9 +317,9 @@ function cargar(lista,fecha){productos=lista.filter(function(p){return ORDEN.ind
 $('lista').innerHTML='<p class="empty">Cargando productos…</p>';
 function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Content-Type':'application/json'},body:'{}'})
  .then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})
- .then(function(d){if(d&&d.productos)cargar(d.productos,d.actualizado)})
- .catch(function(){if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
-traer();
+ .then(function(d){if(d&&d.productos){cargar(d.productos,d.actualizado);pintarRecibo()}})
+ .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
+abrirRecibo();traer();
 $('fReg').addEventListener('submit',function(e){e.preventDefault();var v=function(i){return $(i).value.trim()},d={nombre:v('rNom'),documento:v('rDoc').replace(/[^0-9]/g,''),telefono:v('rTel').replace(/[^0-9]/g,''),correo:v('rCor'),acepta:$('rAcep').checked};
 $('rErr').textContent='';$('rOk').textContent='';
 if(d.nombre.length<3)return $('rErr').textContent='Escribe tu nombre completo.';
