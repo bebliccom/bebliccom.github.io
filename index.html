@@ -198,6 +198,7 @@ main.conCarro{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 
 <main>
   <div id="error"></div>
+  <div id="avisoPush"></div>
   <div class="load" id="loading"><div class="spin"></div>Leyendo el libro…</div>
 
   <section class="view" id="v-vender" aria-label="Vender">
@@ -345,7 +346,7 @@ var RPC = {
   recibosDelDia: ['recibos_del_dia', ['p_dia']], anularVenta: ['anular_venta', ['p_numero', 'p_motivo']],
   devolverProductos: ['devolver_productos', ['p_numero', 'p_items', 'p_motivo']], ticketsAbiertos: ['tickets_abiertos', []],
   guardarTicket: ['guardar_ticket', ['t']], cancelarTicket: ['cancelar_ticket', ['p_id', 'p_motivo']],
-  pedidosWeb: ['pedidos_web_lista', []], cancelarPedidoWeb: ['cancelar_pedido_web', ['p_id']], estadoPedidoWeb: ['estado_pedido_web', ['p_id', 'p_estado']], cuentasWeb: ['cuentas_web_lista', []], claveWeb: ['clave_temporal_web', ['p_id']], cambiarCupo: ['cambiar_cupo', ['p_cliente', 'p_cupo', 'p_plazo']], revisarCuenta: ['revisar_cuenta_web', ['p_id', 'p_aprobar', 'p_cupo', 'p_motivo']], vincularWeb: ['vincular_cuenta_web', ['p_id', 'p_cliente']], abonosWeb: ['abonos_web_lista', []], resolverAbonoWeb: ['resolver_abono_web', ['p_id', 'p_valor', 'p_motivo']],
+  pedidosWeb: ['pedidos_web_lista', []], cancelarPedidoWeb: ['cancelar_pedido_web', ['p_id']], estadoPedidoWeb: ['estado_pedido_web', ['p_id', 'p_estado']], cuentasWeb: ['cuentas_web_lista', []], claveWeb: ['clave_temporal_web', ['p_id']], cambiarCupo: ['cambiar_cupo', ['p_cliente', 'p_cupo', 'p_plazo']], revisarCuenta: ['revisar_cuenta_web', ['p_id', 'p_aprobar', 'p_cupo', 'p_motivo']], pushClave: ['push_clave', []], pushGuardar: ['push_guardar', ['s']], pushQuitar: ['push_quitar', ['p_endpoint']], pushPrueba: ['push_prueba', []], vincularWeb: ['vincular_cuenta_web', ['p_id', 'p_cliente']], abonosWeb: ['abonos_web_lista', []], resolverAbonoWeb: ['resolver_abono_web', ['p_id', 'p_valor', 'p_motivo']],
   guardarCliente: ['guardar_cliente', ['c']], registrarCredito: ['registrar_credito', ['c']], registrarAbono: ['registrar_abono', ['a']],
   registrarCompra: ['registrar_compra', ['c']], registrarAjuste: ['registrar_ajuste', ['a']], registrarConteo: ['registrar_conteo', ['c']],
   registrarGasto: ['registrar_gasto', ['g']], datosCaja: ['datos_caja', ['p_fecha']], registrarCaja: ['registrar_caja', ['c']], listarCierres: ['listar_cierres', ['p_desde', 'p_hasta']],
@@ -386,6 +387,8 @@ function recibir(d) {
   $('upd').innerHTML = 'Actualizado<br>' + esc(d.actualizado);
   $('usr').style.display = ''; $('usr').textContent = d.usuario.nombre;
   armarNav();
+  if (PUSH.quien !== d.usuario.nombre) { PUSH.quien = d.usuario.nombre; pushRevisar(); }
+  setTimeout(irPush, 0);
   $('dlProd').innerHTML = D.productos.filter(function (p) { return p.activo; }).map(function (p) { return '<option value="' + esc(p.nombre) + '">'; }).join('');
   $('dlCli').innerHTML = D.clientes.map(function (c) { return '<option value="' + esc(c.nombre) + '"' + (c.documento ? ' label="Doc. ' + esc(c.documento) + '"' : '') + '>'; }).join('');
   pintar();
@@ -1285,7 +1288,7 @@ function entrar() {
 }
 function salir(msg) {
   if (TOKEN) { try { sb.auth.signOut(); } catch (e) {} }
-  TOKEN = ''; D = null;
+  TOKEN = ''; D = null; PUSH.quien = ''; PUSH.sub = null; PUSH.listo = false; $('avisoPush').innerHTML = '';
   try { localStorage.removeItem('bebliccom_auth'); localStorage.removeItem('bebliccom_datos'); } catch (e) {}
   cerrarSheet(true);
   $('usr').style.display = 'none';
@@ -1316,9 +1319,80 @@ $('usr').addEventListener('click', function () {
   F = null;
   abrirPanel(cabecera(D.usuario.nombre, esc(D.usuario.rol)) + '<p class="note">Sal de tu usuario al terminar el turno para que la siguiente persona entre con su PIN.</p>' +
     (COLA.length ? '<div class="warn">Tienes ' + COLA.length + ' venta(s) sin enviar. Conéctate a internet antes de salir.</div>' : '') +
-    '<button class="btn full" id="btnSalir">Salir</button>');
+    '<div id="pushCaja"></div><button class="btn full" id="btnSalir">Salir</button>');
+  pintarPush();
 });
-document.addEventListener('click', function (e) { if (e.target.id === 'btnSalir') salir(); });
+document.addEventListener('click', function (e) { if (e.target.id === 'btnSalir') { e.target.disabled = true; pushAlSalir().then(function () { salir(); }); } });
+
+/* ================= Notificaciones en el celular ================= */
+var PUSH = { sub: null, listo: false };
+function pushHay() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function esIphone() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function b64u(b) { return btoa(String.fromCharCode.apply(null, new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function deB64u(t) { var s = atob(t.replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+function plazo(p, ms, msg) { return Promise.race([p, new Promise(function (_, n) { setTimeout(function () { n(new Error(msg)); }, ms); })]); }
+function runP(f, a) { return new Promise(function (s, n) { run(f, a, s, n); }); }
+function guardarSub(s) { return runP('pushGuardar', [{ endpoint: s.endpoint, p256dh: b64u(s.getKey('p256dh')), auth: b64u(s.getKey('auth')) }]); }
+/* Al entrar: si este celular ya tenía notificaciones, quedan a nombre de quien entró. */
+function pushRevisar() {
+  if (!D || !TOKEN) return;
+  if (!pushHay()) { PUSH.listo = true; return pintarPush(); }
+  navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); }).then(function (s) {
+    if (s && Notification.permission === 'granted') return guardarSub(s).then(function () { PUSH.sub = s; }, function () { PUSH.sub = s; });
+    PUSH.sub = null;
+  }).catch(function () {}).then(function () { PUSH.listo = true; pintarPush(); });
+}
+function pushActivar(btn) {
+  btn.disabled = true; btn.textContent = 'Activando…';
+  Notification.requestPermission().then(function (p) {
+    if (p !== 'granted') throw new Error(p === 'denied' ? 'El celular tiene bloqueadas las notificaciones de Bebliccom. Actívalas en los ajustes del navegador o de la app.' : 'Falta tocar "Permitir" para recibir notificaciones.');
+    return Promise.all([plazo(navigator.serviceWorker.ready, 10000, 'La app no terminó de cargar. Ciérrala, ábrela e intenta de nuevo.'), runP('pushClave', [])]);
+  }).then(function (v) {
+    if (!v[1]) throw new Error('Las notificaciones todavía no están listas en el servidor.');
+    return v[0].pushManager.getSubscription().then(function (s) {
+      var k = s && s.options && s.options.applicationServerKey;
+      if (s && k && b64u(k) !== v[1]) return s.unsubscribe().then(function () { return null; });
+      return s;
+    }).then(function (s) { return s || v[0].pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64u(v[1]) }); });
+  }).then(function (s) { return guardarSub(s).then(function () { PUSH.sub = s; }); }).then(function () {
+    toast('Notificaciones activadas. Te enviamos una de prueba.'); pintarPush(); return runP('pushPrueba', []);
+  }).catch(function (e) { toast(msgErr(e), true); pintarPush(); });
+}
+function pushDesactivar() {
+  var s = PUSH.sub; if (!s) return Promise.resolve();
+  PUSH.sub = null;
+  return runP('pushQuitar', [s.endpoint]).catch(function () {}).then(function () { return s.unsubscribe(); }).catch(function () {}).then(pintarPush);
+}
+/* Al salir, este celular deja de recibir avisos de esa persona (vuelven cuando alguien entra). */
+function pushAlSalir() { return PUSH.sub && navigator.onLine ? plazo(runP('pushQuitar', [PUSH.sub.endpoint]), 4000, '').catch(function () {}) : Promise.resolve(); }
+function pintarPush() {
+  var c = $('pushCaja'), a = $('avisoPush'), que = admin() ? 'pedidos web, abonos y cuentas nuevas' : 'pedidos web y abonos', h;
+  var inst = !pushHay() && esIphone() ? 'En iPhone, primero instala la app: en Safari toca Compartir › Agregar a inicio, y ábrela desde el ícono.' : '';
+  if (c) {
+    if (inst || !pushHay()) h = '<p class="note">' + (inst || 'Este navegador no permite notificaciones. Abre la app en Chrome.') + '</p>';
+    else if (PUSH.sub) h = '<p class="note">Activadas en este celular: te avisa de ' + que + ', aunque la app esté cerrada.</p><div class="duo"><button class="btn sec2" id="pushProb">Enviar prueba</button><button class="btn sec2" id="pushOff">Desactivar</button></div>';
+    else h = '<p class="note">Te avisa de ' + que + ', aunque la app esté cerrada.</p><button class="btn sec2 full" data-pushon>Activar notificaciones</button>';
+    c.innerHTML = '<div class="box" style="margin-bottom:12px"><b>Notificaciones</b>' + h + '</div>';
+  }
+  var no = ''; try { no = localStorage.getItem('bebliccom_push_no') || ''; } catch (e) {}
+  a.innerHTML = D && PUSH.listo && !PUSH.sub && !no && (pushHay() || inst) && !(pushHay() && Notification.permission === 'denied') ?
+    '<div class="box" style="margin:0 0 12px"><b>Recibe avisos en este celular</b><p class="note" style="margin:4px 0 8px">' + (inst || 'De ' + que + ', aunque la app esté cerrada.') + '</p><div class="duo">' + (inst ? '' : '<button class="btn" data-pushon>Activar</button>') + '<button class="btn sec2" id="pushNo">Ahora no</button></div></div>' : '';
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-pushon]'); if (b) return pushActivar(b);
+  if (e.target.id === 'pushNo') { try { localStorage.setItem('bebliccom_push_no', '1'); } catch (x) {} pintarPush(); toast('Puedes activarlas después tocando tu nombre arriba.'); }
+  if (e.target.id === 'pushOff') { e.target.disabled = true; pushDesactivar().then(function () { toast('Este celular ya no recibe notificaciones.'); }); }
+  if (e.target.id === 'pushProb') { e.target.disabled = true; runP('pushPrueba', []).then(function () { toast('Prueba enviada. Debe llegar en unos segundos.'); }, function (x) { toast(msgErr(x), true); }).then(function () { if ($('pushProb')) $('pushProb').disabled = false; }); }
+});
+/* Al tocar la notificación se abre la pantalla que corresponde. */
+var IRPUSH = ''; try { IRPUSH = new URLSearchParams(location.search).get('ir') || ''; if (IRPUSH) history.replaceState(null, '', location.pathname); } catch (e) {}
+function irPush() {
+  var x = IRPUSH; if (!x || !D || !TOKEN) return; IRPUSH = '';
+  if (['pedidosWeb', 'abonosWeb', 'cuentasWeb'].indexOf(x) < 0 || (x === 'cuentasWeb' && !admin())) return;
+  if (F) return toast('Termina lo que tienes abierto y revisa ' + (x === 'pedidosWeb' ? 'Pedidos web.' : x === 'abonosWeb' ? 'Abonos web.' : 'Cuentas web.'));
+  ir(x);
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.ir) { IRPUSH = e.data.ir; irPush(); cargar(true); } });
 
 /* ================= Pestañas según el rol ================= */
 var ICON = {

@@ -1,5 +1,5 @@
 /* Bebliccom · funciona sin internet: guarda la app en el celular. Los datos van aparte (copia en el celular + cola de ventas). */
-var VERSION = 'beb-v6';
+var VERSION = 'beb-v7';
 var BASE = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'logo-192.png', 'logo-512.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js'];
 self.addEventListener('install', function (e) {
@@ -20,5 +20,20 @@ self.addEventListener('fetch', function (e) {
   }
   e.respondWith(caches.match(e.request).then(function (r) {   // lo demás (librerías, íconos, letras): primero la copia
     return r || fetch(e.request).then(function (res) { if (res.ok || res.type === 'opaque') { var c = res.clone(); caches.open(VERSION).then(function (k) { k.put(e.request, c); }); } return res; });
+  }));
+});
+
+/* Notificaciones: pedidos web, abonos por confirmar y cuentas nuevas */
+self.addEventListener('push', function (e) {
+  var d = {}; try { d = e.data.json(); } catch (x) {}
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Bebliccom', { body: d.cuerpo || '', icon: 'logo-192.png', lang: 'es-CO', vibrate: [200, 100, 200], data: { ir: d.ir || '' } }));
+});
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var ir = e.notification.data && e.notification.data.ir || '', base = new URL('./', self.registration.scope);
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (l) {
+    var c = l.filter(function (w) { var p = new URL(w.url).pathname; return p === base.pathname || p === base.pathname + 'index.html'; })[0];
+    if (c) { c.postMessage({ ir: ir }); return c.focus(); }
+    return self.clients.openWindow(base.href + (ir ? '?ir=' + encodeURIComponent(ir) : ''));
   }));
 });
