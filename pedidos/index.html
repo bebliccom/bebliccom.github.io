@@ -85,6 +85,7 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 .hor{flex:none;padding:8px 14px;font-size:13px;font-weight:600;background:#F3E3B0;color:#4A3A0C;text-align:center}.hor.si{background:#DCEBDD;color:#23512C}
 [hidden]{display:none!important}.fcta{display:flex;flex-direction:column;gap:12px}.lnkb{background:none;border:0;padding:8px 0;color:#8A6D1D;font-weight:600;text-decoration:underline;cursor:pointer;font-size:14px;text-align:left}
 .pw{position:relative;display:block}.pw input{width:100%;padding-right:84px}.pw button{position:absolute;right:4px;top:4px;min-height:40px;border:0;background:transparent;font-weight:600;font-size:13px;color:#8A6D1D;padding:0 12px;cursor:pointer}
+.kp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.kp div{background:#F7F1E3;border-radius:12px;padding:12px}.kp span{display:block;font-size:12.5px;color:#5A5A5A}.kp b{font-family:Poppins,sans-serif;font-size:20px}.fil{border-top:1px solid #ECE4D2;padding:10px 0;font-size:14px;line-height:1.45}.fil .c{display:flex;justify-content:space-between;gap:10px}
 .ped{background:#fff;border:1px solid #ECE4D2;border-radius:14px;padding:14px;margin-bottom:10px}.ped .c{display:flex;justify-content:space-between;gap:10px;align-items:center}.ped b.t{font-family:Poppins,sans-serif;font-size:17px}
 .est{border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:700;background:#F3E3B0;color:#4A3A0C;white-space:nowrap}.est.e{background:#DCEBDD;color:#23512C}.est.x{background:#EFE3E1;color:#7A2A22}
 .ped ul{margin:8px 0;padding:0;list-style:none;font-size:14px;line-height:1.5}.acc{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.acc button{min-height:42px;padding:0 14px;border-radius:999px;border:1.5px solid #CFC5AE;background:#fff;font-weight:600;font-size:14px;cursor:pointer}
@@ -133,6 +134,16 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 <label id="lAct">Contraseña actual<span class="pw"><input id="kAct" type="password" autocomplete="current-password" maxlength="72"><button type="button" data-ver="kAct">Mostrar</button></span></label>
 <label>Contraseña nueva (mínimo 8 caracteres)<span class="pw"><input id="kNue" type="password" autocomplete="new-password" maxlength="72"><button type="button" data-ver="kNue">Mostrar</button></span></label>
 <p class="err" id="kErr" role="alert"></p><button class="btn" id="kBtn" type="submit">Guardar contraseña</button></form></div>
+<div class="box" id="cred" hidden><h3>Mi crédito</h3><div id="crRes"></div>
+<div class="acc"><button type="button" id="crAb" style="background:#D4AF37;border-color:#D4AF37">Abonar</button><button type="button" id="crHi">Ver mis abonos</button></div>
+<div id="crForm" hidden style="margin-top:12px"><div id="crPago"></div>
+<form id="fAb" class="fcta" novalidate style="border-top:1px solid #ECE4D2;margin-top:12px;padding-top:12px"><p class="small"><b>Después de pagar</b>, cuéntanos cuánto abonaste:</p>
+<label>Valor del abono<input id="aVal" inputmode="numeric" autocomplete="off" placeholder="$0"></label>
+<button class="lnkb" type="button" id="aTodo" style="padding:0"></button>
+<label>Número del comprobante (opcional)<input id="aRef" autocomplete="off" maxlength="40"></label>
+<p class="err" id="aErr" role="alert"></p><button class="btn" id="aBtn" type="submit">Ya pagué: reportar abono</button></form></div>
+<p class="small" id="aOk" role="status" style="color:#2F6B3A;font-weight:600;margin-top:10px"></p><a class="btn dark" id="aWa" target="_blank" rel="noopener" href="#" hidden style="width:100%;margin-top:8px">Enviar comprobante por WhatsApp</a>
+<div id="crHist" hidden style="margin-top:12px"></div></div>
 <div class="seg" role="group" aria-label="Mis pedidos" style="margin-bottom:12px"><button type="button" data-ped="p" aria-pressed="true">Pendientes</button><button type="button" data-ped="e" aria-pressed="false">Entregados</button></div>
 <p class="err" id="pErr" role="alert"></p><div id="peds"></div></div>
 </section>
@@ -349,7 +360,7 @@ function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Cont
  .then(function(d){if(d&&d.productos){cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261222e';
+var VER='pedidos-20261222f';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
@@ -381,7 +392,7 @@ $('fIn').addEventListener('submit',function(e){e.preventDefault();var b=$('iBtn'
 $('fRe').addEventListener('submit',function(e){e.preventDefault();var b=$('rBtn'),v=function(i){return $(i).value.trim()},er=function(t){$('rErr').textContent=t};er('');
  if(v('rNom').length<3)return er('Escribe tu nombre completo.');if(v('rDoc').replace(/[^0-9]/g,'').length<5)return er('Escribe tu número de cédula.');if(v('rTel').replace(/[^0-9]/g,'').length<10)return er('Escribe tu celular de 10 dígitos.');if($('rCla').value.length<8)return er('La contraseña debe tener al menos 8 caracteres.');if(!$('rAcep').checked)return er('Marca la autorización para crear tu cuenta.');
  ocupado(b,true,'Creando…');api('web_registrar',{c:{nombre:v('rNom'),celular:v('rTel'),clave:$('rCla').value,documento:v('rDoc'),correo:v('rCor'),direccion:$('fDir').value.trim(),acepta:true}}).then(function(d){ocupado(b,false);$('fRe').reset();entrar(d);$('cMsg').textContent=d.msg;$('main').scrollTop=0}).catch(function(x){ocupado(b,false);er(msgE(x))})});
-$('cSalir').onclick=function(){var t=TOK;fuera();$('fNom').value=$('fDir').value='';try{localStorage.removeItem('bebliccomDatos')}catch(e){}mensaje();api('web_salir',{p_token:t}).catch(function(){})};
+$('cSalir').onclick=function(){var t=TOK;fuera();$('crForm').hidden=$('crHist').hidden=$('aWa').hidden=true;$('aOk').textContent='';$('fAb').reset();$('fNom').value=$('fDir').value='';try{localStorage.removeItem('bebliccomDatos')}catch(e){}mensaje();api('web_salir',{p_token:t}).catch(function(){})};
 $('cClave').onclick=function(){$('fCl').hidden=!$('fCl').hidden};
 $('fCl').addEventListener('submit',function(e){e.preventDefault();var b=$('kBtn');$('kErr').textContent='';if($('kNue').value.length<8)return $('kErr').textContent='La contraseña debe tener al menos 8 caracteres.';
  ocupado(b,true,'Guardando…');api('web_clave',{p_token:TOK,p_actual:CLTEMP||$('kAct').value,p_nueva:$('kNue').value}).then(function(d){ocupado(b,false);if(!d.ok)return $('kErr').textContent=d.msg;CLTEMP='';$('fCl').reset();$('fCl').hidden=true;$('cMsg').textContent=d.msg;refrescar()}).catch(function(x){ocupado(b,false);$('kErr').textContent=msgE(x)})});
@@ -389,8 +400,9 @@ var EST={Enviado:['Enviado','Lo recibimos; te confirmamos por WhatsApp.',''],Pre
 function pintarCta(){$('ctaFuera').hidden=!!CTA;$('ctaDentro').hidden=!CTA;if(!CTA)return;
  $('cNom').textContent='Hola, '+CTA.nombre.split(' ')[0];$('cCel').textContent='Cédula: '+CTA.documento+' · Celular: '+CTA.celular;
  var q=CTA.sellos,h='';if(q){for(var i=1;i<=q.meta;i++)h+='<i class="'+(i<=q.sellos?'on':i===q.meta?'p':'')+'">'+(i===q.meta?'★':'')+'</i>';h='<div class="sellos" aria-hidden="true">'+h+'</div><p class="small">'+(q.premios?'<b>¡Tienes un premio disponible!</b> ':'')+'Tarjeta de sellos: '+q.sellos+' de '+q.meta+'.</p>'}
- else h='<p class="small" style="margin-top:6px">'+'Para ver tus sellos, muestra tu cédula en el local y unimos tu cuenta.'+'</p>';
+ else h='<p class="small" style="margin-top:6px">'+'Para ver tus sellos y créditos, muestra tu cédula en el local y unimos tu cuenta.'+'</p>';
  $('cSel').innerHTML=h;if(CTA.temporal){$('fCl').hidden=false;$('cMsg').textContent='Entraste con una contraseña temporal. Crea la tuya.'}$('lAct').hidden=!!CLTEMP;$('cClave').hidden=!!CTA.temporal;
+ pintarCredito();
  document.querySelectorAll('[data-ped]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-ped')===VPED?'true':'false')});
  var pe=CTA.pedidos.filter(function(p){return p.estado==='Enviado'||p.estado==='Preparando'||p.estado==='En ruta'}),en=['Entregado','Cancelado'].reduce(function(r,e){return r.concat(CTA.pedidos.filter(function(p){return p.estado===e}))},[]),pc=en.filter(function(p){return p.estado==='Cancelado'})[0],l=VPED==='p'?pe:en;
  document.querySelector('[data-ped="p"]').textContent='Pendientes'+(pe.length?' ('+pe.length+')':'');
@@ -399,6 +411,24 @@ function pintarCta(){$('ctaFuera').hidden=!!CTA;$('ctaDentro').hidden=!CTA;if(!C
   p.lineas.map(function(x){return '<li>'+x.cant+' × '+esc(x.nombre)+'</li>'}).join('')+'</ul><div class="c"><b class="t">'+fmt(p.total)+'</b><span class="small">'+esc(p.entrega)+' · '+esc(p.pago)+'</span></div>'+(e[1]||p.motivo?'<p class="small" style="margin-top:6px">'+esc(p.motivo||e[1])+'</p>':'')+
   '<div class="acc"><button type="button" data-prec="'+esc(p.id)+'">Ver recibo</button><button type="button" data-prep="'+esc(p.id)+'">Repetir pedido</button>'+(l===pe&&porLlave(p.pago)?'<button type="button" data-pago="'+esc(p.id)+'">'+(PVER===p.id?'Ocultar pago':'Ver llave de pago')+'</button>':'')+(p.estado==='Enviado'?'<button type="button" data-pcan="'+esc(p.id)+'">Cancelar</button>':'')+'</div>'+(PVER===p.id&&l===pe?'<div style="border-top:1px solid #ECE4D2;margin-top:12px;padding-top:12px">'+cajaPago(p.entrega==='Domicilio'?'Antes de pagar, espera a que te confirmemos el total con el domicilio.':'Antes de pagar, espera a que confirmemos tu pedido.')+'</div>':'')+'</article>'}).join('')
   :'<p class="empty">'+(VPED==='p'?'No tienes pedidos pendientes.':'Aquí verás tus pedidos entregados.')+'</p>'}
+// ===== Mi crédito y abonos =====
+function falta(){var k=CTA&&CTA.credito;return k?Math.max(0,k.saldo-k.porConfirmar):0}
+function num(t){return Number(String(t).replace(/[^0-9]/g,''))||0}
+function pintarCredito(){var k=CTA.credito,b=$('cred');b.hidden=!k;if(!k)return;
+ var h=k.cupo||k.saldo?'<div class="kp"><div><span>Debes</span><b>'+fmt(k.saldo)+'</b></div><div><span>Cupo disponible</span><b>'+fmt(k.disponible)+'</b></div></div><p class="small">Cupo total: '+fmt(k.cupo)+(k.plazo?' · plazo '+k.plazo+' días':'')+(k.porConfirmar?'<br><b>'+fmt(k.porConfirmar)+' en abonos por confirmar.</b>':'')+'</p>':'<p class="small">No tienes cupo de crédito asignado. Si ya tienes crédito con nosotros, muestra tu cédula en el local y unimos tu cuenta.</p>';
+ h+=k.creditos.map(function(c){return '<div class="fil"><div class="c"><b>'+esc(c.fecha)+(c.recibo?' · '+esc(c.recibo):'')+'</b><b>'+fmt(c.saldo)+'</b></div><span class="small">'+(c.abonado?'De '+fmt(c.valor)+', abonaste '+fmt(c.abonado)+'. ':'')+(c.mora?'<b style="color:#9B2C2C">Venció el '+esc(c.vence)+'</b>':c.vence?'Vence el '+esc(c.vence):'')+'</span></div>'}).join('');
+ $('crRes').innerHTML=h;if(!k.porConfirmar){$('aOk').textContent='';$('aWa').hidden=true}var f=falta();$('crAb').hidden=!f;if(!f)$('crForm').hidden=true;$('aTodo').textContent='Abonar todo lo que falta: '+fmt(f);$('crHi').hidden=!k.abonos.length;if(!k.abonos.length)$('crHist').hidden=true;
+ $('crHist').innerHTML=k.abonos.map(function(a){return '<div class="fil"><div class="c"><span>'+esc(a.fecha)+(a.id?' · '+esc(a.id):'')+'<br><b>'+fmt(a.valor)+'</b> <span class="small">'+esc(a.medio)+'</span></span><span><span class="est '+(a.estado==='Confirmado'?'e':a.estado==='Rechazado'?'x':'')+'">'+(a.estado==='Rechazado'?'No confirmado':esc(a.estado))+'</span></span></div>'+(a.motivo?'<span class="small">'+esc(a.motivo)+'</span>':'')+'</div>'}).join('')}
+$('crAb').onclick=function(){var f=$('crForm');f.hidden=!f.hidden;$('aOk').textContent='';$('aWa').hidden=true;$('aErr').textContent='';AID=nuevoId().replace('W-','A-');if(!f.hidden)$('crPago').innerHTML=cajaPago('Paga cualquier valor desde $1.000, hasta '+fmt(falta())+'.')};
+$('crHi').onclick=function(){var h=$('crHist');h.hidden=!h.hidden;this.textContent=h.hidden?'Ver mis abonos':'Ocultar abonos'};
+$('aTodo').onclick=function(){$('aVal').value=fmt(falta())};
+$('aVal').oninput=function(){var n=num(this.value);this.value=n?fmt(n):''};
+var AID='';
+$('fAb').addEventListener('submit',function(e){e.preventDefault();var b=$('aBtn'),v=num($('aVal').value),er=function(t){$('aErr').textContent=t};er('');
+ if(!v)return er('Escribe cuánto abonaste.');if(v>falta())return er('El abono es mayor que lo que te falta por pagar ('+fmt(falta())+').');
+ ocupado(b,true,'Reportando…');api('web_abonar',{p_token:TOK,p:{id:AID,valor:v,referencia:$('aRef').value.trim()}}).then(function(d){ocupado(b,false);
+  $('aWa').href='https://wa.me/573116054569?text='+encodeURIComponent('Hola Bebliccom, hice un abono de '+fmt(v)+' a mi crédito.\nNombre: '+d.nombre+'\nCódigo del abono: '+AID+'\nTe envío el comprobante.');
+  $('fAb').reset();$('crForm').hidden=true;$('crHist').hidden=false;$('crHi').textContent='Ocultar abonos';entrar(d);$('aOk').textContent='Abono '+AID+' reportado. Tu deuda baja cuando confirmemos que llegó el pago.';$('aWa').hidden=false}).catch(function(x){ocupado(b,false);er(msgE(x))})});
 function pedidoDe(id){return CTA&&CTA.pedidos.filter(function(p){return p.id===id})[0]}
 function reciboDe(id){var p=pedidoDe(id);if(!p)return;$('rec').classList.add('on');$('recMsg').textContent='Pedido '+p.id+' · '+p.estado;
  mostrarRecibo({lineas:p.lineas.map(function(x){return {n:x.cant,nombre:x.nombre,precio:x.precio}}),fecha:new Date(p.fecha),tipo:p.entrega,nombre:CTA.nombre,dir:p.direccion,pago:p.pago,nota:p.nota},'rec');$('recIr').textContent='Volver'}
