@@ -1273,8 +1273,15 @@ function entrar() {
   if (LOGIN.pin.length < 6) { $('lErr').textContent = 'El PIN tiene 6 números.'; return; }
   var u = (LOGIN.usuarios || []).filter(function (x) { return x.nombre === LOGIN.nombre; })[0];
   if (!u) { mostrarLogin('Elige tu usuario otra vez.'); return; }
+  if ($('lErr').textContent === 'Entrando…') return;
   $('lErr').textContent = 'Entrando…';
-  sb.auth.signInWithPassword({ email: u.correo, password: LOGIN.pin }).then(function (res) {
+  var pin = LOGIN.pin;
+  fetch(BEB_CONFIG.url + '/functions/v1/ingresar', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: BEB_CONFIG.anonKey }, body: JSON.stringify({ nombre: u.nombre, pin: pin }) }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (d) {
+      if (!r.ok || !d.access_token) throw new Error(d.error || 'No se pudo entrar. Intenta de nuevo.');
+      return sb.auth.setSession({ access_token: d.access_token, refresh_token: d.refresh_token });
+    });
+  }).then(function (res) {
     if (res.error) throw res.error;
     TOKEN = 'ok';
     $('login').classList.remove('on'); $('lErr').textContent = '';
@@ -1283,7 +1290,7 @@ function entrar() {
   }).catch(function (e) {
     LOGIN.pin = ''; teclado();
     var m = msgErr(e);
-    $('lErr').textContent = /invalid login|credentials/i.test(m) ? 'PIN equivocado.' : /rate|too many/i.test(m) ? 'Demasiados intentos. Espera unos minutos.' : /fetch|network/i.test(m) ? 'Sin conexión a internet.' : m;
+    $('lErr').textContent = /fetch|network|Load failed/i.test(m) ? 'Sin conexión a internet.' : m;
   });
 }
 function salir(msg) {
