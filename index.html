@@ -2640,10 +2640,10 @@ function listaCuentasWeb() {
 function pintarCW(l) {
   if (!$('cwLista')) return;
   $('cwLista').innerHTML = (l.length ? l.map(function (c) {
-    return '<div class="box" style="margin-bottom:10px"><b>' + esc(c.nombre) + '</b><p class="note" style="margin:4px 0">' + esc(c.celular) + (c.documento ? ' · Doc. ' + esc(c.documento) : '') + ' · desde ' + esc(c.creado) + ' · ' + c.pedidos + (c.pedidos === 1 ? ' pedido' : ' pedidos') + (c.cliente ? '<br>Cliente: ' + esc(c.cliente) : '') + '</p>' +
-      (c.posible ? '<div class="warn">Su documento es el de ' + esc(c.posible) + '. Revisa el documento en persona antes de unir.</div><button class="btn sec2 full" style="margin-top:8px" data-cwun="' + esc(c.id) + '">Unir con ' + esc(c.posible) + '</button>' : '') +
+    return '<div class="box" style="margin-bottom:10px"><b>' + esc(c.nombre) + '</b><p class="note" style="margin:4px 0">Cédula ' + esc(c.documento) + ' · ' + esc(c.celular) + ' · desde ' + esc(c.creado) + ' · ' + c.pedidos + (c.pedidos === 1 ? ' pedido' : ' pedidos') + (c.cliente ? '<br>Cliente: ' + esc(c.cliente) : '') + '</p>' +
+      (c.posible ? '<div class="warn">Su cédula es la de ' + esc(c.posible) + '. Revisa la cédula en persona antes de unir.</div><button class="btn sec2 full" style="margin-top:8px" data-cwun="' + esc(c.id) + '">Unir con ' + esc(c.posible) + '</button>' : '') +
       '<div data-cwres="' + esc(c.id) + '"></div><button class="btn sec2 full" style="margin-top:8px" data-cwcl="' + esc(c.id) + '">Dar contraseña temporal</button></div>';
-  }).join('') : '<div class="empty">Todavía no hay cuentas.</div>') + '<p class="note">Da una contraseña temporal solo si la persona escribe desde el mismo celular de la cuenta.</p>';
+  }).join('') : '<div class="empty">Todavía no hay cuentas.</div>') + '<p class="note">Da una contraseña temporal solo si la persona escribe desde el celular que aparece en la cuenta.</p>';
 }
 document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('[data-pwes],[data-pwtk],[data-pwno],[data-cwun],[data-cwcl]'); if (!b) return;
@@ -2653,7 +2653,7 @@ document.addEventListener('click', function (e) {
     var es = b.getAttribute('data-pwes'); b.disabled = true;
     return run('estadoPedidoWeb', [b.getAttribute('data-id'), es], function (l) { toast(es === 'En ruta' ? 'Pedido en ruta.' : 'Pedido entregado.'); recibirPW(l); }, function (er) { b.disabled = false; toast(msgErr(er), true); });
   }
-  if (!b.getAttribute('data-seguro')) { b.setAttribute('data-seguro', '1'); b.textContent = b.hasAttribute('data-pwno') ? 'Sí, cancelar' : b.hasAttribute('data-cwun') ? 'Sí, ya vi el documento' : 'Sí, crear y cerrar su sesión'; return; }
+  if (!b.getAttribute('data-seguro')) { b.setAttribute('data-seguro', '1'); b.textContent = b.hasAttribute('data-pwno') ? 'Sí, cancelar' : b.hasAttribute('data-cwun') ? 'Sí, ya vi la cédula' : 'Sí, crear y cerrar su sesión'; return; }
   b.disabled = true; var mal = function (er) { b.disabled = false; toast(msgErr(er), true); };
   if (id = b.getAttribute('data-pwno')) run('cancelarPedidoWeb', [id], function (l) { toast('Pedido cancelado. Avísale al cliente.'); recibirPW(l); }, mal);
   else if (id = b.getAttribute('data-cwun')) run('vincularWeb', [id], function (l) { toast('Cuenta unida.'); pintarCW(l); }, mal);

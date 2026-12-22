@@ -113,15 +113,15 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 <section id="vcta" class="infov">
 <div id="ctaFuera"><div class="box"><div class="seg" role="group" aria-label="Cuenta" style="margin-bottom:14px"><button type="button" data-cta="in" aria-pressed="true">Ingresar</button><button type="button" data-cta="re" aria-pressed="false">Crear cuenta</button></div>
 <form id="fIn" class="fcta" novalidate>
-<label>Celular (tu usuario)<input id="iCel" type="tel" inputmode="tel" autocomplete="username" maxlength="16"></label>
+<label>Cédula<input id="iDoc" inputmode="numeric" autocomplete="username" maxlength="16"></label>
 <label>Contraseña<span class="pw"><input id="iCla" type="password" autocomplete="current-password" maxlength="72"><button type="button" data-ver="iCla">Mostrar</button></span></label>
 <p class="err" id="iErr" role="alert"></p><button class="btn" id="iBtn" type="submit">Ingresar</button>
 <a class="lnkb" id="olvido" target="_blank" rel="noopener" href="#">Olvidé mi contraseña</a></form>
 <form id="fRe" class="fcta" novalidate hidden>
 <label>Nombre completo<input id="rNom" autocomplete="name" autocapitalize="words" maxlength="60"></label>
-<label>Celular (será tu usuario)<input id="rTel" type="tel" inputmode="tel" autocomplete="username" maxlength="16"></label>
+<label>Cédula (será tu usuario)<input id="rDoc" inputmode="numeric" autocomplete="username" maxlength="16"></label>
+<label>Celular (WhatsApp)<input id="rTel" type="tel" inputmode="tel" autocomplete="tel" maxlength="16"></label>
 <label>Contraseña (mínimo 8 caracteres)<span class="pw"><input id="rCla" type="password" autocomplete="new-password" maxlength="72"><button type="button" data-ver="rCla">Mostrar</button></span></label>
-<label>Documento (opcional, para la tarjeta de sellos)<input id="rDoc" inputmode="numeric" autocomplete="off" maxlength="15"></label>
 <label>Correo (opcional)<input id="rCor" type="email" inputmode="email" autocomplete="email" maxlength="80"></label>
 <label class="chk"><input id="rAcep" type="checkbox"><span>Soy mayor de 18 años y autorizo a Bebliccom a guardar y usar mis datos para mi cuenta, mis pedidos, la tarjeta de sellos y enviarme promociones, según la Ley 1581 de 2012. Puedo pedir que los corrijan o borren escribiendo a bebliccom@gmail.com.</span></label>
 <p class="err" id="rErr" role="alert"></p><button class="btn" id="rBtn" type="submit">Crear mi cuenta</button></form></div>
@@ -143,7 +143,7 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 <div class="box"><h3>Dónde estamos</h3><p>Carrera 101A # 104B-01<br>Barrio Nueva Civilización · Apartadó, Antioquia</p>
 <p style="margin-top:10px"><a class="btn dark" href="https://www.google.com/maps/search/?api=1&query=Carrera+101A+%23104B-01,+Nueva+Civilizaci%C3%B3n,+Apartad%C3%B3,+Antioquia" target="_blank" rel="noopener">Cómo llegar</a></p>
 <iframe class="map" title="Ubicación de Bebliccom en el mapa" loading="lazy" data-src="https://maps.google.com/maps?q=Carrera+101A+%23104B-01,+Nueva+Civilizaci%C3%B3n,+Apartad%C3%B3,+Antioquia&z=16&output=embed" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
-<div class="box" id="fidel"><h3>Tarjeta de sellos</h3><p>Crea tu cuenta con tu documento y gana <b>un sello por cada compra desde $10.000</b>, en el local o a domicilio.</p>
+<div class="box" id="fidel"><h3>Tarjeta de sellos</h3><p>Crea tu cuenta con tu cédula y gana <b>un sello por cada compra desde $10.000</b>, en el local o a domicilio.</p>
 <div class="sellos" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="p">★</i></div>
 <p>Con <b>10 sellos</b> te llevas gratis <b>una gaseosa personal o un pasabocas</b> a elección. Tus sellos salen en cada recibo.</p>
 <p class="small" style="margin-top:8px">Al comprar, dinos tu nombre o tu documento para sumar el sello. El premio no aplica para licores ni cigarrillos y no se cambia por dinero.</p><p style="margin-top:10px"><button class="btn" id="irCta" type="button">Crear mi cuenta</button></p></div>
@@ -349,7 +349,7 @@ function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Cont
  .then(function(d){if(d&&d.productos){cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261222d';
+var VER='pedidos-20261222e';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
@@ -369,17 +369,17 @@ document.addEventListener('click',function(e){var b=e.target.closest('button');i
  if(x=b.getAttribute('data-prec'))reciboDe(x);
  if(x=b.getAttribute('data-prep'))repetir(x);
  if(x=b.getAttribute('data-pcan')){if(b.getAttribute('data-si')){b.disabled=true;$('pErr').textContent='';api('web_cancelar',{p_token:TOK,p_id:x}).then(entrar).catch(function(er){$('pErr').textContent=msgE(er);refrescar()})}else{b.setAttribute('data-si','1');b.textContent='Sí, cancelar pedido'}}});
-$('olvido').onclick=function(){var c=$('iCel').value.trim();this.href='https://wa.me/573116054569?text='+encodeURIComponent('Hola Bebliccom, olvidé la contraseña de mi cuenta en la página de pedidos.'+(c?' Mi celular es '+c+'.':''))};
+$('olvido').onclick=function(){var c=$('iDoc').value.trim();this.href='https://wa.me/573116054569?text='+encodeURIComponent('Hola Bebliccom, olvidé la contraseña de mi cuenta en la página de pedidos.'+(c?' Mi cédula es '+c+'.':''))};
 function entrar(d){if(d.token){TOK=d.token;try{localStorage.setItem('bebliccomSesion',TOK)}catch(e){}}CTA=d;
  if(!$('fNom').value)$('fNom').value=d.nombre;if(!$('fDir').value&&d.direccion)$('fDir').value=d.direccion;pintarCta();mensaje();return d}
 function fuera(){TOK='';CTA=null;try{localStorage.removeItem('bebliccomSesion')}catch(e){}pintarCta();mensaje()}
 function refrescar(){if(!TOK)return pintarCta();var t=TOK;return api('web_cuenta',{p_token:t}).then(function(d){if(t===TOK)entrar(d)}).catch(function(e){if(e.servidor&&/SESION_WEB/.test(e.message)&&t===TOK)fuera()})}
 function ocupado(b,si,txt){b.disabled=si;if(si){b.setAttribute('data-o',b.textContent);b.textContent=txt}else b.textContent=b.getAttribute('data-o')||b.textContent}
 var CLTEMP='';
-$('fIn').addEventListener('submit',function(e){e.preventDefault();var b=$('iBtn');$('iErr').textContent='';if(!$('iCel').value.trim()||!$('iCla').value)return $('iErr').textContent='Escribe tu celular y tu contraseña.';
- ocupado(b,true,'Ingresando…');api('web_ingresar',{p_celular:$('iCel').value,p_clave:$('iCla').value}).then(function(d){ocupado(b,false);if(!d.ok)return $('iErr').textContent=d.msg;CLTEMP=d.temporal?$('iCla').value:'';$('iCla').value='';$('cMsg').textContent='';entrar(d);enviarPend()}).catch(function(x){ocupado(b,false);$('iErr').textContent=msgE(x)})});
+$('fIn').addEventListener('submit',function(e){e.preventDefault();var b=$('iBtn');$('iErr').textContent='';if(!$('iDoc').value.trim()||!$('iCla').value)return $('iErr').textContent='Escribe tu cédula y tu contraseña.';
+ ocupado(b,true,'Ingresando…');api('web_ingresar',{p_documento:$('iDoc').value,p_clave:$('iCla').value}).then(function(d){ocupado(b,false);if(!d.ok)return $('iErr').textContent=d.msg;CLTEMP=d.temporal?$('iCla').value:'';$('iCla').value='';$('cMsg').textContent='';entrar(d);enviarPend()}).catch(function(x){ocupado(b,false);$('iErr').textContent=msgE(x)})});
 $('fRe').addEventListener('submit',function(e){e.preventDefault();var b=$('rBtn'),v=function(i){return $(i).value.trim()},er=function(t){$('rErr').textContent=t};er('');
- if(v('rNom').length<3)return er('Escribe tu nombre completo.');if(v('rTel').replace(/[^0-9]/g,'').length<10)return er('Escribe tu celular de 10 dígitos.');if($('rCla').value.length<8)return er('La contraseña debe tener al menos 8 caracteres.');if(!$('rAcep').checked)return er('Marca la autorización para crear tu cuenta.');
+ if(v('rNom').length<3)return er('Escribe tu nombre completo.');if(v('rDoc').replace(/[^0-9]/g,'').length<5)return er('Escribe tu número de cédula.');if(v('rTel').replace(/[^0-9]/g,'').length<10)return er('Escribe tu celular de 10 dígitos.');if($('rCla').value.length<8)return er('La contraseña debe tener al menos 8 caracteres.');if(!$('rAcep').checked)return er('Marca la autorización para crear tu cuenta.');
  ocupado(b,true,'Creando…');api('web_registrar',{c:{nombre:v('rNom'),celular:v('rTel'),clave:$('rCla').value,documento:v('rDoc'),correo:v('rCor'),direccion:$('fDir').value.trim(),acepta:true}}).then(function(d){ocupado(b,false);$('fRe').reset();entrar(d);$('cMsg').textContent=d.msg;$('main').scrollTop=0}).catch(function(x){ocupado(b,false);er(msgE(x))})});
 $('cSalir').onclick=function(){var t=TOK;fuera();$('fNom').value=$('fDir').value='';try{localStorage.removeItem('bebliccomDatos')}catch(e){}mensaje();api('web_salir',{p_token:t}).catch(function(){})};
 $('cClave').onclick=function(){$('fCl').hidden=!$('fCl').hidden};
@@ -387,9 +387,9 @@ $('fCl').addEventListener('submit',function(e){e.preventDefault();var b=$('kBtn'
  ocupado(b,true,'Guardando…');api('web_clave',{p_token:TOK,p_actual:CLTEMP||$('kAct').value,p_nueva:$('kNue').value}).then(function(d){ocupado(b,false);if(!d.ok)return $('kErr').textContent=d.msg;CLTEMP='';$('fCl').reset();$('fCl').hidden=true;$('cMsg').textContent=d.msg;refrescar()}).catch(function(x){ocupado(b,false);$('kErr').textContent=msgE(x)})});
 var EST={Enviado:['Enviado','Lo recibimos; te confirmamos por WhatsApp.',''],Preparando:['Preparando','Ya estamos alistando tu pedido.',''],'En ruta':['En ruta','Tu pedido va en camino a tu dirección.',''],Entregado:['Entregado','','e'],Cancelado:['Cancelado','','x']};
 function pintarCta(){$('ctaFuera').hidden=!!CTA;$('ctaDentro').hidden=!CTA;if(!CTA)return;
- $('cNom').textContent='Hola, '+CTA.nombre.split(' ')[0];$('cCel').textContent='Usuario: '+CTA.celular;
+ $('cNom').textContent='Hola, '+CTA.nombre.split(' ')[0];$('cCel').textContent='Cédula: '+CTA.documento+' · Celular: '+CTA.celular;
  var q=CTA.sellos,h='';if(q){for(var i=1;i<=q.meta;i++)h+='<i class="'+(i<=q.sellos?'on':i===q.meta?'p':'')+'">'+(i===q.meta?'★':'')+'</i>';h='<div class="sellos" aria-hidden="true">'+h+'</div><p class="small">'+(q.premios?'<b>¡Tienes un premio disponible!</b> ':'')+'Tarjeta de sellos: '+q.sellos+' de '+q.meta+'.</p>'}
- else h='<p class="small" style="margin-top:6px">'+(CTA.documento?'Para ver tus sellos, muestra tu documento en el local y unimos tu cuenta.':'Para sumar sellos, danos tu documento en el local.')+'</p>';
+ else h='<p class="small" style="margin-top:6px">'+'Para ver tus sellos, muestra tu cédula en el local y unimos tu cuenta.'+'</p>';
  $('cSel').innerHTML=h;if(CTA.temporal){$('fCl').hidden=false;$('cMsg').textContent='Entraste con una contraseña temporal. Crea la tuya.'}$('lAct').hidden=!!CLTEMP;$('cClave').hidden=!!CTA.temporal;
  document.querySelectorAll('[data-ped]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-ped')===VPED?'true':'false')});
  var pe=CTA.pedidos.filter(function(p){return p.estado==='Enviado'||p.estado==='Preparando'||p.estado==='En ruta'}),en=['Entregado','Cancelado'].reduce(function(r,e){return r.concat(CTA.pedidos.filter(function(p){return p.estado===e}))},[]),pc=en.filter(function(p){return p.estado==='Cancelado'})[0],l=VPED==='p'?pe:en;
@@ -408,9 +408,9 @@ function repetir(id){var p=pedidoDe(id),no=[];if(!p)return;p.lineas.forEach(func
 function nuevoId(){var a='ABCDEFGHJKMNPQRSTUVWXYZ23456789',b=new Uint8Array(6),t='W-';crypto.getRandomValues(b);for(var i=0;i<6;i++)t+=a[b[i]%31];return t}
 function pend(v){try{if(v)localStorage.setItem('bebliccomPend',JSON.stringify(v));return JSON.parse(localStorage.getItem('bebliccomPend')||'[]')||[]}catch(e){return v||[]}}
 function guardarPedidoWeb(o){if(!CTA){$('okCta').innerHTML='<button class="lnkb" type="button" id="okCrear" style="text-align:center">Crea tu cuenta para ver tus pedidos</button>';$('okCrear').onclick=function(){$('ok').classList.remove('on');modoCta('re');ver('cta')};return}
- var l=pend();l.push({cel:CTA.celular,p:{id:PID,entrega:o.tipo,direccion:o.dir,pago:o.pago,nota:o.nota,lineas:o.lineas.map(function(x){var q=x.k.split('|');return {codigo:q[0],envase:q[1]==='s',cant:x.n}})}});pend(l);PID=nuevoId();$('okCta').textContent='Guardando en tu cuenta…';enviarPend()}
+ var l=pend();l.push({doc:CTA.documento,p:{id:PID,entrega:o.tipo,direccion:o.dir,pago:o.pago,nota:o.nota,lineas:o.lineas.map(function(x){var q=x.k.split('|');return {codigo:q[0],envase:q[1]==='s',cant:x.n}})}});pend(l);PID=nuevoId();$('okCta').textContent='Guardando en tu cuenta…';enviarPend()}
 var ENVI=false;
-function enviarPend(){if(!CTA||ENVI)return;var l=pend(),x=l.filter(function(q){return q.cel===CTA.celular})[0];if(!x)return;ENVI=true;
+function enviarPend(){if(!CTA||ENVI)return;var l=pend(),x=l.filter(function(q){return q.doc===CTA.documento})[0];if(!x)return;ENVI=true;
  var quitar=function(){pend(pend().filter(function(q){return q.p.id!==x.p.id}))};
  api('web_pedir',{p_token:TOK,p:x.p}).then(function(d){quitar();entrar(d);$('okCta').textContent='Pedido '+x.p.id+' guardado en tu cuenta. Míralo en Cuenta › Pendientes.';ENVI=false;enviarPend()}).catch(function(e){ENVI=false;
   if(e.servidor&&/SESION_WEB/.test(e.message)){fuera();$('okCta').textContent='Tu sesión terminó. Ingresa de nuevo para guardar el pedido en tu cuenta.'}
