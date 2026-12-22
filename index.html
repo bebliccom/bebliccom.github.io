@@ -1146,7 +1146,7 @@ document.addEventListener('click', function (e) {
 
 $('panel').addEventListener('input', function (e) {
   var t = e.target;
-  if (t.hasAttribute('data-money')) { var n = soloNum(t.value); t.value = n ? pesos(n) : ''; }
+  if (t.hasAttribute('data-money')) { var n = soloNum(t.value); t.value = n || ((t.id === 'cjCont' || t.id === 'tnBase') && /\d/.test(t.value)) ? pesos(n) : ''; }
   if (!F) {
     if (t.id === 'qDeu') { var q = norm(t.value); document.querySelectorAll('#lDeu [data-n]').forEach(function (c) { c.style.display = c.getAttribute('data-n').indexOf(q) >= 0 ? '' : 'none'; }); }
     return;
@@ -1524,6 +1524,7 @@ var COLA = [];
 try { COLA = JSON.parse(localStorage.getItem('bebliccom_cola') || '[]'); } catch (e) { COLA = []; }
 function guardarCola() { try { localStorage.setItem('bebliccom_cola', JSON.stringify(COLA)); } catch (e) {} }
 function encolar(venta, local) {
+  venta.sinInternet = true;   // al enviarse entra aunque el turno ya esté cerrado
   COLA.push({ venta: venta, local: local }); guardarCola();
   terminarVenta(venta); mostrarRecibo(local);
   toast('Sin internet: la venta quedó guardada en este celular y se enviará sola.', true);
