@@ -1,9 +1,11 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Bebliccom · Pedidos</title>
+<title>Bebliccom · Bebidas, licores y comestibles a domicilio en Apartadó</title>
+<link rel="canonical" href="https://bebliccom.github.io/pedidos/">
 <meta name="theme-color" content="#2B2B2B">
-<meta name="description" content="Bebidas, licores y comestibles a domicilio en Apartadó.">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Bebliccom"><meta property="og:title" content="Bebliccom · Pedidos">
-<meta property="og:description" content="Bebidas, licores y comestibles a domicilio en Apartadó.">
+<meta name="description" content="Pide cerveza, licores, gaseosas y pasabocas a domicilio en Apartadó, Antioquia. Mira los precios, arma tu pedido en línea y envíalo por WhatsApp.">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "LiquorStore", "name": "Bebliccom", "description": "Pide cerveza, licores, gaseosas y pasabocas a domicilio en Apartadó, Antioquia. Mira los precios, arma tu pedido en línea y envíalo por WhatsApp.", "url": "https://bebliccom.github.io/pedidos/", "image": "https://bebliccom.github.io/logo-512.png", "logo": "https://bebliccom.github.io/logo-512.png", "telephone": "+573116054569", "email": "bebliccom@gmail.com", "currenciesAccepted": "COP", "address": {"@type": "PostalAddress", "streetAddress": "Carrera 101A # 104B-01, Nueva Civilización", "addressLocality": "Apartadó", "addressRegion": "Antioquia", "addressCountry": "CO"}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Sunday", "Monday", "Wednesday", "Thursday"], "opens": "17:00", "closes": "00:00"}, {"@type": "OpeningHoursSpecification", "dayOfWeek": ["Friday", "Saturday"], "opens": "17:00", "closes": "04:00"}], "sameAs": ["https://www.instagram.com/bebliccom/"]}</script>
+<meta property="og:type" content="website"><meta property="og:site_name" content="Bebliccom"><meta property="og:title" content="Bebliccom · Pide a domicilio"><meta property="og:url" content="https://bebliccom.github.io/pedidos/">
+<meta property="og:description" content="Pide cerveza, licores, gaseosas y pasabocas a domicilio en Apartadó, Antioquia. Mira los precios, arma tu pedido en línea y envíalo por WhatsApp.">
 <meta property="og:image" content="https://bebliccom.github.io/logo-512.png"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="../logo-192.png">
@@ -362,7 +364,7 @@ function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Cont
  .then(function(d){if(d&&d.productos){cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261222j';
+var VER='pedidos-20261222k';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
