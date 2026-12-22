@@ -349,7 +349,7 @@ function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Cont
  .then(function(d){if(d&&d.productos){cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261222c';
+var VER='pedidos-20261222d';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
@@ -385,19 +385,19 @@ $('cSalir').onclick=function(){var t=TOK;fuera();$('fNom').value=$('fDir').value
 $('cClave').onclick=function(){$('fCl').hidden=!$('fCl').hidden};
 $('fCl').addEventListener('submit',function(e){e.preventDefault();var b=$('kBtn');$('kErr').textContent='';if($('kNue').value.length<8)return $('kErr').textContent='La contraseña debe tener al menos 8 caracteres.';
  ocupado(b,true,'Guardando…');api('web_clave',{p_token:TOK,p_actual:CLTEMP||$('kAct').value,p_nueva:$('kNue').value}).then(function(d){ocupado(b,false);if(!d.ok)return $('kErr').textContent=d.msg;CLTEMP='';$('fCl').reset();$('fCl').hidden=true;$('cMsg').textContent=d.msg;refrescar()}).catch(function(x){ocupado(b,false);$('kErr').textContent=msgE(x)})});
-var EST={Enviado:['Enviado','Lo recibimos; te confirmamos por WhatsApp.',''],Preparando:['Preparando','Ya estamos alistando tu pedido.',''],Entregado:['Entregado','','e'],Cancelado:['Cancelado','','x']};
+var EST={Enviado:['Enviado','Lo recibimos; te confirmamos por WhatsApp.',''],Preparando:['Preparando','Ya estamos alistando tu pedido.',''],'En ruta':['En ruta','Tu pedido va en camino a tu dirección.',''],Entregado:['Entregado','','e'],Cancelado:['Cancelado','','x']};
 function pintarCta(){$('ctaFuera').hidden=!!CTA;$('ctaDentro').hidden=!CTA;if(!CTA)return;
  $('cNom').textContent='Hola, '+CTA.nombre.split(' ')[0];$('cCel').textContent='Usuario: '+CTA.celular;
  var q=CTA.sellos,h='';if(q){for(var i=1;i<=q.meta;i++)h+='<i class="'+(i<=q.sellos?'on':i===q.meta?'p':'')+'">'+(i===q.meta?'★':'')+'</i>';h='<div class="sellos" aria-hidden="true">'+h+'</div><p class="small">'+(q.premios?'<b>¡Tienes un premio disponible!</b> ':'')+'Tarjeta de sellos: '+q.sellos+' de '+q.meta+'.</p>'}
  else h='<p class="small" style="margin-top:6px">'+(CTA.documento?'Para ver tus sellos, muestra tu documento en el local y unimos tu cuenta.':'Para sumar sellos, danos tu documento en el local.')+'</p>';
  $('cSel').innerHTML=h;if(CTA.temporal){$('fCl').hidden=false;$('cMsg').textContent='Entraste con una contraseña temporal. Crea la tuya.'}$('lAct').hidden=!!CLTEMP;$('cClave').hidden=!!CTA.temporal;
  document.querySelectorAll('[data-ped]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-ped')===VPED?'true':'false')});
- var pe=CTA.pedidos.filter(function(p){return p.estado==='Enviado'||p.estado==='Preparando'}),en=['Entregado','Cancelado'].reduce(function(r,e){return r.concat(CTA.pedidos.filter(function(p){return p.estado===e}))},[]),pc=en.filter(function(p){return p.estado==='Cancelado'})[0],l=VPED==='p'?pe:en;
+ var pe=CTA.pedidos.filter(function(p){return p.estado==='Enviado'||p.estado==='Preparando'||p.estado==='En ruta'}),en=['Entregado','Cancelado'].reduce(function(r,e){return r.concat(CTA.pedidos.filter(function(p){return p.estado===e}))},[]),pc=en.filter(function(p){return p.estado==='Cancelado'})[0],l=VPED==='p'?pe:en;
  document.querySelector('[data-ped="p"]').textContent='Pendientes'+(pe.length?' ('+pe.length+')':'');
  $('peds').innerHTML=l.length?l.map(function(p){var e=EST[p.estado];
   return (p===pc?'<div class="sec">CANCELADOS</div>':'')+'<article class="ped"><div class="c"><span class="small">'+esc(new Date(p.fecha).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))+' · '+esc(p.id)+'</span><span class="est '+e[2]+'">'+e[0]+'</span></div><ul>'+
   p.lineas.map(function(x){return '<li>'+x.cant+' × '+esc(x.nombre)+'</li>'}).join('')+'</ul><div class="c"><b class="t">'+fmt(p.total)+'</b><span class="small">'+esc(p.entrega)+' · '+esc(p.pago)+'</span></div>'+(e[1]||p.motivo?'<p class="small" style="margin-top:6px">'+esc(p.motivo||e[1])+'</p>':'')+
-  '<div class="acc"><button type="button" data-prec="'+esc(p.id)+'">Ver recibo</button><button type="button" data-prep="'+esc(p.id)+'">Repetir pedido</button>'+(p.estado==='Enviado'?'<button type="button" data-pcan="'+esc(p.id)+'">Cancelar</button>':'')+'</div></article>'}).join('')
+  '<div class="acc"><button type="button" data-prec="'+esc(p.id)+'">Ver recibo</button><button type="button" data-prep="'+esc(p.id)+'">Repetir pedido</button>'+(l===pe&&porLlave(p.pago)?'<button type="button" data-pago="'+esc(p.id)+'">'+(PVER===p.id?'Ocultar pago':'Ver llave de pago')+'</button>':'')+(p.estado==='Enviado'?'<button type="button" data-pcan="'+esc(p.id)+'">Cancelar</button>':'')+'</div>'+(PVER===p.id&&l===pe?'<div style="border-top:1px solid #ECE4D2;margin-top:12px;padding-top:12px">'+cajaPago(p.entrega==='Domicilio'?'Antes de pagar, espera a que te confirmemos el total con el domicilio.':'Antes de pagar, espera a que confirmemos tu pedido.')+'</div>':'')+'</article>'}).join('')
   :'<p class="empty">'+(VPED==='p'?'No tienes pedidos pendientes.':'Aquí verás tus pedidos entregados.')+'</p>'}
 function pedidoDe(id){return CTA&&CTA.pedidos.filter(function(p){return p.id===id})[0]}
 function reciboDe(id){var p=pedidoDe(id);if(!p)return;$('rec').classList.add('on');$('recMsg').textContent='Pedido '+p.id+' · '+p.estado;
@@ -420,11 +420,15 @@ window.addEventListener('online',enviarPend);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&TOK)refrescar()});
 setInterval(function(){if(!document.hidden&&TOK&&$('vcta').classList.contains('on')&&!document.querySelector('[data-si]'))refrescar()},60000);
 pintarCta();if(TOK)refrescar().then(enviarPend);
-// ===== Pago: aparece cuando se escriba la llave =====
-var PAGO={llave:'',titular:''};
-function avisoPago(o,t){var b=$('okPago');b.hidden=!PAGO.llave||!/Nequi|Transferencia/.test(o.pago);if(b.hidden)return;
- b.innerHTML='<h3>Paga con Nequi</h3><p>Llave: <b>'+esc(PAGO.llave)+'</b>'+(PAGO.titular?'<br>'+esc(PAGO.titular):'')+'</p><p class="small">'+(o.tipo==='Domicilio'?'Espera a que te confirmemos el total con el domicilio antes de pagar.':'Total: '+fmt(t)+'. Espera a que confirmemos tu pedido.')+' Luego envía el comprobante por WhatsApp.</p><button class="btn ghost" type="button" id="cpLl">Copiar llave</button>';
- $('cpLl').onclick=function(){var q=this;navigator.clipboard.writeText(PAGO.llave).then(function(){q.textContent='Copiada'}).catch(function(){})}}
+// ===== Pago con llave Bre-B (si cambia la llave, cambiar también qr-pago.png) =====
+var PAGO={llave:'0089452647',titular:'BEBLICCOM · Camilo Leon',qr:'qr-pago.png'},PVER='';
+function porLlave(m){return /Nequi|Daviplata|Transferencia/.test(m)}
+function cajaPago(nota){return '<h3>Paga con llave Bre-B</h3><p>Llave: <b style="font-size:19px;letter-spacing:.5px">'+esc(PAGO.llave)+'</b><br>'+esc(PAGO.titular)+'</p><p class="small">Desde Nequi, Daviplata o la app de tu banco.</p><div class="acc" style="justify-content:center"><button type="button" data-copiar="1">Copiar llave</button></div>'+
+ '<img src="'+PAGO.qr+'" alt="Código QR para pagar a Bebliccom con la llave '+esc(PAGO.llave)+'" width="240" height="240" style="display:block;margin:12px auto 4px"><p class="small" style="text-align:center"><a href="'+PAGO.qr+'" download="QR pago Bebliccom.png">Guardar QR</a> para abrirlo desde tu app</p><p class="small" style="margin-top:8px"><b>'+esc(nota)+'</b> Revisa que salga el nombre de Bebliccom y envía el comprobante por WhatsApp.</p>'}
+function avisoPago(o,t){var b=$('okPago');b.hidden=!porLlave(o.pago);if(!b.hidden)b.innerHTML=cajaPago(o.tipo==='Domicilio'?'Antes de pagar, espera a que te confirmemos el total con el domicilio.':'Antes de pagar, espera a que confirmemos tu pedido. Total: '+fmt(t)+'.')}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-copiar],[data-pago]');if(!b)return;
+ if(b.hasAttribute('data-copiar')){var ok=function(){b.textContent='Llave copiada'};if(navigator.clipboard)navigator.clipboard.writeText(PAGO.llave).then(ok).catch(function(){});return}
+ var id=b.getAttribute('data-pago');PVER=PVER===id?'':id;pintarCta()});
 // ===== Horario (hora de Colombia) =====
 function festivos(y){var f={},add=function(d){f[d.toISOString().slice(0,10)]=1},u=function(m,d){return new Date(Date.UTC(y,m-1,d))},lun=function(d){var k=(8-d.getUTCDay())%7;return new Date(+d+k*864e5)};
  [[1,1],[5,1],[7,20],[8,7],[12,8],[12,25]].forEach(function(q){add(u(q[0],q[1]))});[[1,6],[3,19],[6,29],[8,15],[10,12],[11,1],[11,11]].forEach(function(q){add(lun(u(q[0],q[1])))});

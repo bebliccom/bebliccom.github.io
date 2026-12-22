@@ -345,7 +345,7 @@ var RPC = {
   recibosDelDia: ['recibos_del_dia', ['p_dia']], anularVenta: ['anular_venta', ['p_numero', 'p_motivo']],
   devolverProductos: ['devolver_productos', ['p_numero', 'p_items', 'p_motivo']], ticketsAbiertos: ['tickets_abiertos', []],
   guardarTicket: ['guardar_ticket', ['t']], cancelarTicket: ['cancelar_ticket', ['p_id', 'p_motivo']],
-  pedidosWeb: ['pedidos_web_lista', []], cancelarPedidoWeb: ['cancelar_pedido_web', ['p_id']], cuentasWeb: ['cuentas_web_lista', []], claveWeb: ['clave_temporal_web', ['p_id']], vincularWeb: ['vincular_cuenta_web', ['p_id']],
+  pedidosWeb: ['pedidos_web_lista', []], cancelarPedidoWeb: ['cancelar_pedido_web', ['p_id']], estadoPedidoWeb: ['estado_pedido_web', ['p_id', 'p_estado']], cuentasWeb: ['cuentas_web_lista', []], claveWeb: ['clave_temporal_web', ['p_id']], vincularWeb: ['vincular_cuenta_web', ['p_id']],
   guardarCliente: ['guardar_cliente', ['c']], registrarCredito: ['registrar_credito', ['c']], registrarAbono: ['registrar_abono', ['a']],
   registrarCompra: ['registrar_compra', ['c']], registrarAjuste: ['registrar_ajuste', ['a']], registrarConteo: ['registrar_conteo', ['c']],
   registrarGasto: ['registrar_gasto', ['g']], datosCaja: ['datos_caja', ['p_fecha']], registrarCaja: ['registrar_caja', ['c']], listarCierres: ['listar_cierres', ['p_desde', 'p_hasta']],
@@ -2607,15 +2607,18 @@ function listaPedidosWeb() {
 }
 function pintarPW() {
   var el = $('pwLista'); if (!el || !PW) return;
-  var col = { Enviado: 'p-amb', Preparando: 'p-amb', Entregado: 'p-grn', Cancelado: 'p-red' };
+  var col = { Enviado: 'p-amb', Preparando: 'p-amb', 'En ruta': 'p-amb', Entregado: 'p-grn', Cancelado: 'p-red' };
   el.innerHTML = PW.length ? PW.map(function (p) {
     return '<div class="box" style="margin-bottom:10px"><p style="display:flex;justify-content:space-between;gap:8px;margin:0"><b>' + esc(p.nombre) + '</b><span class="pill ' + col[p.estado] + '">' + (p.estado === 'Enviado' ? 'Nuevo' : esc(p.estado)) + '</span></p>' +
-      '<p class="note" style="margin:4px 0">' + esc(p.id) + ' · ' + esc(p.hora) + ' · ' + esc(p.celular) + (p.recibo ? ' · recibo ' + esc(p.recibo) : p.ticket ? ' · ticket ' + esc(p.ticket) : '') + '</p>' +
+      '<p class="note" style="margin:4px 0">' + esc(p.id) + ' · ' + esc(p.hora) + ' · ' + esc(p.celular) + (p.recibo ? ' · recibo ' + esc(p.recibo) + ' (cobrado)' : p.ticket ? ' · ticket ' + esc(p.ticket) : '') + '</p>' +
       p.lineas.map(function (l) { return '<p style="display:flex;justify-content:space-between;gap:8px;margin:6px 0"><span>' + l.cant + ' × ' + esc(l.nombre) + '</span><b>' + pesos(l.cant * l.precio) + '</b></p>'; }).join('') +
       '<p style="display:flex;justify-content:space-between;border-top:1px solid var(--l);padding-top:8px;margin:6px 0"><span>' + esc(p.pago) + '</span><b>' + pesos(p.total) + '</b></p>' +
       '<p class="note">' + esc(p.entrega) + (p.direccion ? ' — ' + esc(p.direccion) : '') + (p.nota ? '<br>Nota: ' + esc(p.nota) : '') + (p.motivo ? '<br>' + esc(p.motivo) : '') + '</p>' +
       (p.estado === 'Enviado' ? '<button class="btn full" style="margin-top:8px" data-pwtk="' + esc(p.id) + '">Crear ticket</button>' : '') +
-      (p.estado === 'Enviado' || p.estado === 'Preparando' ? '<div class="duo" style="margin-top:8px"><a class="btn sec2" target="_blank" rel="noopener" href="https://wa.me/57' + esc(p.celular) + '?text=' + encodeURIComponent('Hola ' + p.nombre.split(' ')[0] + ', te escribimos de Bebliccom por tu pedido ' + p.id + '.') + '">WhatsApp</a>' + (p.estado === 'Enviado' ? '<button class="btn sec2" data-pwno="' + esc(p.id) + '">Cancelar</button>' : '') + '</div>' : '') + '</div>';
+      (p.estado === 'Preparando' && p.entrega === 'Domicilio' ? '<button class="btn full" style="margin-top:8px" data-pwes="En ruta" data-id="' + esc(p.id) + '">Salió: marcar En ruta</button>' : '') +
+      (p.estado === 'En ruta' || (p.estado === 'Preparando' && p.entrega !== 'Domicilio') ? '<button class="btn full" style="margin-top:8px" data-pwes="Entregado" data-id="' + esc(p.id) + '">Marcar Entregado</button>' : '') +
+      (p.ticket && !p.recibo && (p.estado === 'En ruta' || p.estado === 'Entregado') ? '<div class="warn" style="margin-top:8px">Falta cobrar el ticket ' + esc(p.ticket) + '.</div>' : '') +
+      (p.estado !== 'Entregado' && p.estado !== 'Cancelado' ? '<div class="duo" style="margin-top:8px"><a class="btn sec2" target="_blank" rel="noopener" href="https://wa.me/57' + esc(p.celular) + '?text=' + encodeURIComponent('Hola ' + p.nombre.split(' ')[0] + ', te escribimos de Bebliccom por tu pedido ' + p.id + '.') + '">WhatsApp</a>' + (p.estado === 'Enviado' ? '<button class="btn sec2" data-pwno="' + esc(p.id) + '">Cancelar</button>' : '') + '</div>' : '') + '</div>';
   }).join('') : '<div class="empty">No hay pedidos web pendientes ni de los últimos 3 días.</div>';
 }
 function ticketDePW(id, btn) {
@@ -2627,7 +2630,7 @@ function ticketDePW(id, btn) {
   if (mal) return toast(mal, true);
   btn.disabled = true; btn.textContent = 'Creando…';
   run('guardarTicket', [{ id: '', version: 0, nombre: ('Web · ' + p.nombre).slice(0, 40), cliente: p.cliente, pedidoWeb: p.id, lineas: Object.keys(lin).map(function (c) { return { codigo: c, cantidad: lin[c] }; }) }], function (r) {
-    D.tickets = r; pintarVender(); toast('Ticket creado para ' + p.nombre + '. Cóbralo desde Tickets abiertos cuando se entregue.'); listaPedidosWeb();
+    D.tickets = r; pintarVender(); toast('Ticket creado para ' + p.nombre + '. Cuando salga, márcalo En ruta en Pedidos web.'); listaPedidosWeb();
   }, function (e) { btn.disabled = false; btn.textContent = 'Crear ticket'; toast('No se creó: ' + msgErr(e), true); });
 }
 function listaCuentasWeb() {
@@ -2643,9 +2646,13 @@ function pintarCW(l) {
   }).join('') : '<div class="empty">Todavía no hay cuentas.</div>') + '<p class="note">Da una contraseña temporal solo si la persona escribe desde el mismo celular de la cuenta.</p>';
 }
 document.addEventListener('click', function (e) {
-  var b = e.target.closest && e.target.closest('[data-pwtk],[data-pwno],[data-cwun],[data-cwcl]'); if (!b) return;
+  var b = e.target.closest && e.target.closest('[data-pwes],[data-pwtk],[data-pwno],[data-cwun],[data-cwcl]'); if (!b) return;
   var id;
   if (id = b.getAttribute('data-pwtk')) return ticketDePW(id, b);
+  if (b.hasAttribute('data-pwes')) {
+    var es = b.getAttribute('data-pwes'); b.disabled = true;
+    return run('estadoPedidoWeb', [b.getAttribute('data-id'), es], function (l) { toast(es === 'En ruta' ? 'Pedido en ruta.' : 'Pedido entregado.'); recibirPW(l); }, function (er) { b.disabled = false; toast(msgErr(er), true); });
+  }
   if (!b.getAttribute('data-seguro')) { b.setAttribute('data-seguro', '1'); b.textContent = b.hasAttribute('data-pwno') ? 'Sí, cancelar' : b.hasAttribute('data-cwun') ? 'Sí, ya vi el documento' : 'Sí, crear y cerrar su sesión'; return; }
   b.disabled = true; var mal = function (er) { b.disabled = false; toast(msgErr(er), true); };
   if (id = b.getAttribute('data-pwno')) run('cancelarPedidoWeb', [id], function (l) { toast('Pedido cancelado. Avísale al cliente.'); recibirPW(l); }, mal);
