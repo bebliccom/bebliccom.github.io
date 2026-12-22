@@ -216,6 +216,8 @@ var $=function(id){return document.getElementById(id)};
 var fmt=function(n){return '$'+Number(n).toLocaleString('es-CO')};
 function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML}
 function norm(t){return String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}
+function llano(s){return norm(s).replace(/(\d)\s+(ml|cc|lt|l|gr|g|kg|und|unid)\b/g,'$1$2').replace(/\bx\s+(\d)/g,'x$1').replace(/\s+/g,' ').trim()}
+function coincide(x,q){var t=llano(x);return llano(q).split(' ').every(function(w){return t.indexOf(w)>=0})}
 // Edad
 var g=$('gate'),ok=false;try{ok=localStorage.getItem('bebliccom18')==='1'}catch(e){}
 if(ok)g.classList.add('hide');
@@ -235,7 +237,7 @@ vb.forEach(function(b){b.onclick=function(){var v=b.getAttribute('data-v');vb.fo
  $('main').scrollTop=0}});
 var cb=document.querySelectorAll('.chips button');
 cb.forEach(function(b){b.onclick=function(){filtro=b.getAttribute('data-f');cb.forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});pintar();$('main').scrollTop=0}});
-$('q').oninput=function(){busca=norm(this.value.trim());pintar()};
+$('q').oninput=function(){busca=this.value.trim();pintar()};
 function qtyHtml(k,n,nombre){return n?'<div class="qty"><button data-k="'+esc(k)+'" data-d="-1" aria-label="Quitar uno de '+esc(nombre)+'">−</button><b>'+n+'</b><button data-k="'+esc(k)+'" data-d="1" aria-label="Agregar uno más de '+esc(nombre)+'">+</button></div>'
  :'<div class="qty"><button class="add" data-k="'+esc(k)+'" data-d="1">Agregar</button></div>'}
 function opciones(p){var k=clave(p);
@@ -245,7 +247,7 @@ function opciones(p){var k=clave(p);
  return [{k:k,nombre:p.nombre,precio:p.precio}]}
 var porOpc={};
 function pintar(){
- var vis=productos.filter(function(p){return (filtro==='todo'||p.categoria===filtro)&&(!busca||norm(p.nombre).indexOf(busca)>=0)});
+ var vis=productos.filter(function(p){return (filtro==='todo'||p.categoria===filtro)&&(!busca||coincide(p.nombre,busca))});
  var html='';
  ORDEN.forEach(function(c){
   var ps=vis.filter(function(p){return p.categoria===c}).sort(function(a,b){return (a.agotado-b.agotado)||a.nombre.localeCompare(b.nombre,'es')});
@@ -360,7 +362,7 @@ function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Cont
  .then(function(d){if(d&&d.productos){cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261222h';
+var VER='pedidos-20261222i';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
