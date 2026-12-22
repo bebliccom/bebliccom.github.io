@@ -345,6 +345,7 @@ var RPC = {
   recibosDelDia: ['recibos_del_dia', ['p_dia']], anularVenta: ['anular_venta', ['p_numero', 'p_motivo']],
   devolverProductos: ['devolver_productos', ['p_numero', 'p_items', 'p_motivo']], ticketsAbiertos: ['tickets_abiertos', []],
   guardarTicket: ['guardar_ticket', ['t']], cancelarTicket: ['cancelar_ticket', ['p_id', 'p_motivo']],
+  pedidosWeb: ['pedidos_web_lista', []], cancelarPedidoWeb: ['cancelar_pedido_web', ['p_id']], cuentasWeb: ['cuentas_web_lista', []], claveWeb: ['clave_temporal_web', ['p_id']], vincularWeb: ['vincular_cuenta_web', ['p_id']],
   guardarCliente: ['guardar_cliente', ['c']], registrarCredito: ['registrar_credito', ['c']], registrarAbono: ['registrar_abono', ['a']],
   registrarCompra: ['registrar_compra', ['c']], registrarAjuste: ['registrar_ajuste', ['a']], registrarConteo: ['registrar_conteo', ['c']],
   registrarGasto: ['registrar_gasto', ['g']], datosCaja: ['datos_caja', ['p_fecha']], registrarCaja: ['registrar_caja', ['c']], listarCierres: ['listar_cierres', ['p_desde', 'p_hasta']],
@@ -563,6 +564,8 @@ function ir(accion, arg) {
   if (accion === 'producto') return formProducto('');
   if (accion === 'asiento') return formAsiento('manual');
   if (accion === 'pedido') return formPedidoWA();
+  if (accion === 'pedidosWeb') return listaPedidosWeb();
+  if (accion === 'cuentasWeb') return listaCuentasWeb();
 }
 
 /* ---------- Abono ---------- */
@@ -1882,9 +1885,9 @@ document.addEventListener('click', function (e) { if (e.target.id === 'pdFotoQ')
 function accs(l) { return l.filter(Boolean).map(function (a, i) { return '<button class="btn' + (i ? ' sec2' : '') + '" data-go="' + a[0] + '">' + a[1] + '</button>'; }).join(''); }
 function pintarAccs() {
   var adm = admin(), nt = (D.tickets || []).length;
-  if ($('accCli')) $('accCli').innerHTML = accs([['cliente', '+ Registrar cliente'], ['creditos', 'Créditos'], ['abono', 'Registrar abono']]);
+  if ($('accCli')) $('accCli').innerHTML = accs([['cliente', '+ Registrar cliente'], ['creditos', 'Créditos'], ['abono', 'Registrar abono'], adm ? ['cuentasWeb', 'Cuentas web'] : null]);
   if ($('accCred')) $('accCred').innerHTML = accs([['abono', 'Registrar abono'], ['clientesV', '← Lista de clientes']]);
-  if ($('accVen')) $('accVen').innerHTML = accs([['venta', '+ Registrar venta'], ['tickets', 'Tickets abiertos' + (nt ? ' (' + nt + ')' : '')], ['pedido', 'Pegar pedido']]);
+  if ($('accVen')) $('accVen').innerHTML = accs([['venta', '+ Registrar venta'], ['tickets', 'Tickets abiertos' + (nt ? ' (' + nt + ')' : '')], ['pedidosWeb', 'Pedidos web' + (D.pedidosWeb ? ' (' + D.pedidosWeb + ')' : '')], ['pedido', 'Pegar pedido']]);
   if ($('accCom')) $('accCom').innerHTML = adm ? accs([['compra', '+ Registrar compra'], ['pedidoProv', 'Nuevo pedido'], ['proveedores', 'Proveedores']]) : '';
   if ($('accInv')) $('accInv').innerHTML = adm ? accs([['producto', '+ Registrar producto'], ['ajuste', 'Registrar ajuste'], ['categorias', 'Categorías'], ['conteo', 'Conteo físico']]) : '';
   if ($('accCaja')) $('accCaja').innerHTML = accs([['caja', 'Cierre de caja'], ['cierres', 'Registro de cierres'], adm ? ['gasto', 'Registrar gasto'] : null, adm ? ['asiento', 'Registrar asiento'] : null]);
@@ -2527,11 +2530,12 @@ document.addEventListener('input', function (e) { if (e.target.id === 'pdCos' ||
 /* ================= Pedido de WhatsApp → ticket ================= */
 // El mensaje de la página de pedidos trae "Código del pedido: LIC-010*2E BEB-003*1" (E = sin envase: se cobra el envase).
 function leerPedidoWA(txt) {
-  var r = { lineas: {}, items: [], avisos: [], nombre: '', total: 0, totalMsg: 0, ok: false };
+  var r = { lineas: {}, items: [], avisos: [], nombre: '', web: '', total: 0, totalMsg: 0, ok: false };
   var m = String(txt || '').match(/C[oó]digo del pedido:\s*([^\n\r]+)/i);
   if (!m) { if (String(txt || '').trim()) r.avisos.push('No encuentro la línea "Código del pedido". Copia el mensaje completo que llegó de la página.'); return r; }
   var n = String(txt).match(/Nombre:\s*([^\n\r]*)/i); r.nombre = n ? n[1].trim() : '';
   var st = String(txt).match(/Subtotal:\s*([^\n\r]*)/i); r.totalMsg = st ? soloNum(st[1]) : 0;
+  var w = String(txt).match(/Pedido web:\s*(W-[A-Z0-9]{6})/i); r.web = w ? w[1].toUpperCase() : '';
   var tokens = m[1].match(/[A-Za-z]{3}-\d{2,}\*\d+E?/g) || [];
   tokens.forEach(function (t) {
     var q = t.match(/^([A-Za-z]{3}-\d+)\*(\d+)(E?)$/), cod = q[1].toUpperCase(), cant = Number(q[2]), env = q[3] === 'E', p = prodCod(cod);
@@ -2574,7 +2578,7 @@ function guardarPedidoWA(btn) {
   if (!nom) { $('fErr').innerHTML = '<div class="err">Ponle un nombre al ticket.</div>'; return; }
   if (!navigator.onLine) { $('fErr').innerHTML = '<div class="err">Sin internet. Los tickets necesitan conexión.</div>'; return; }
   var txt = btn.textContent; btn.disabled = true; btn.textContent = 'Guardando…'; F.guardando = true;
-  run('guardarTicket', [{ id: '', version: 0, nombre: nom, cliente: '', lineas: Object.keys(r.lineas).map(function (c) { return { codigo: c, cantidad: r.lineas[c] }; }) }], function (res) {
+  run('guardarTicket', [{ id: '', version: 0, nombre: nom, cliente: '', pedidoWeb: r.web, lineas: Object.keys(r.lineas).map(function (c) { return { codigo: c, cantidad: r.lineas[c] }; }) }], function (res) {
     D.tickets = res; F.guardando = false; cerrarSheet(true); pintarVender();
     toast('Ticket "' + nom + '" creado: ' + pesos(r.total) + '. Cóbralo desde Tickets abiertos cuando pague.');
     listaTickets();
@@ -2585,6 +2589,70 @@ document.addEventListener('input', function (e) {
   if (e.target.id === 'pwTxt') previaPedidoWA();
   if (e.target.id === 'pwNom') F.nomTocado = true;
 });
+
+/* ================= Pedidos y cuentas de la página web ================= */
+var PW = null, PWVISTOS = null;
+function recibirPW(l) {
+  var nuevos = l.filter(function (p) { return p.estado === 'Enviado'; });
+  if (PWVISTOS) nuevos.forEach(function (p) { if (PWVISTOS.indexOf(p.id) < 0) toast('Pedido web nuevo: ' + p.nombre + ' · ' + pesos(p.total)); });
+  PWVISTOS = nuevos.map(function (p) { return p.id; }); PW = l;
+  if (D) { D.pedidosWeb = nuevos.length; pintarAccs(); }
+  pintarPW();
+}
+function listaPedidosWeb() {
+  F = null;
+  abrirPanel(cabecera('Pedidos web', 'De clientes con cuenta en la página') + '<div id="pwLista"><div class="empty">Buscando pedidos…</div></div>');
+  if (PW) pintarPW();
+  run('pedidosWeb', [], recibirPW, function (e) { if ($('pwLista')) $('pwLista').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+}
+function pintarPW() {
+  var el = $('pwLista'); if (!el || !PW) return;
+  var col = { Enviado: 'p-amb', Preparando: 'p-amb', Entregado: 'p-grn', Cancelado: 'p-red' };
+  el.innerHTML = PW.length ? PW.map(function (p) {
+    return '<div class="box" style="margin-bottom:10px"><p style="display:flex;justify-content:space-between;gap:8px;margin:0"><b>' + esc(p.nombre) + '</b><span class="pill ' + col[p.estado] + '">' + (p.estado === 'Enviado' ? 'Nuevo' : esc(p.estado)) + '</span></p>' +
+      '<p class="note" style="margin:4px 0">' + esc(p.id) + ' · ' + esc(p.hora) + ' · ' + esc(p.celular) + (p.recibo ? ' · recibo ' + esc(p.recibo) : p.ticket ? ' · ticket ' + esc(p.ticket) : '') + '</p>' +
+      p.lineas.map(function (l) { return '<p style="display:flex;justify-content:space-between;gap:8px;margin:6px 0"><span>' + l.cant + ' × ' + esc(l.nombre) + '</span><b>' + pesos(l.cant * l.precio) + '</b></p>'; }).join('') +
+      '<p style="display:flex;justify-content:space-between;border-top:1px solid var(--l);padding-top:8px;margin:6px 0"><span>' + esc(p.pago) + '</span><b>' + pesos(p.total) + '</b></p>' +
+      '<p class="note">' + esc(p.entrega) + (p.direccion ? ' — ' + esc(p.direccion) : '') + (p.nota ? '<br>Nota: ' + esc(p.nota) : '') + (p.motivo ? '<br>' + esc(p.motivo) : '') + '</p>' +
+      (p.estado === 'Enviado' ? '<button class="btn full" style="margin-top:8px" data-pwtk="' + esc(p.id) + '">Crear ticket</button>' : '') +
+      (p.estado === 'Enviado' || p.estado === 'Preparando' ? '<div class="duo" style="margin-top:8px"><a class="btn sec2" target="_blank" rel="noopener" href="https://wa.me/57' + esc(p.celular) + '?text=' + encodeURIComponent('Hola ' + p.nombre.split(' ')[0] + ', te escribimos de Bebliccom por tu pedido ' + p.id + '.') + '">WhatsApp</a>' + (p.estado === 'Enviado' ? '<button class="btn sec2" data-pwno="' + esc(p.id) + '">Cancelar</button>' : '') + '</div>' : '') + '</div>';
+  }).join('') : '<div class="empty">No hay pedidos web pendientes ni de los últimos 3 días.</div>';
+}
+function ticketDePW(id, btn) {
+  var p = (PW || []).filter(function (x) { return x.id === id; })[0], lin = {}, mal = ''; if (!p) return;
+  p.lineas.forEach(function (l) {
+    lin[l.codigo] = (lin[l.codigo] || 0) + l.cant;
+    if (l.envase) { var q = prodCod(l.codigo), e = q && prodCod(q.envase); if (!e) { mal = 'No encuentro el envase de ' + l.nombre + '.'; return; } lin[e.codigo] = (lin[e.codigo] || 0) + l.cant; }
+  });
+  if (mal) return toast(mal, true);
+  btn.disabled = true; btn.textContent = 'Creando…';
+  run('guardarTicket', [{ id: '', version: 0, nombre: ('Web · ' + p.nombre).slice(0, 40), cliente: p.cliente, pedidoWeb: p.id, lineas: Object.keys(lin).map(function (c) { return { codigo: c, cantidad: lin[c] }; }) }], function (r) {
+    D.tickets = r; pintarVender(); toast('Ticket creado para ' + p.nombre + '. Cóbralo desde Tickets abiertos cuando se entregue.'); listaPedidosWeb();
+  }, function (e) { btn.disabled = false; btn.textContent = 'Crear ticket'; toast('No se creó: ' + msgErr(e), true); });
+}
+function listaCuentasWeb() {
+  F = null; abrirPanel(cabecera('Cuentas web', 'Clientes que ingresan a la página de pedidos') + '<div id="cwLista"><div class="empty">Buscando cuentas…</div></div>');
+  run('cuentasWeb', [], pintarCW, function (e) { if ($('cwLista')) $('cwLista').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+}
+function pintarCW(l) {
+  if (!$('cwLista')) return;
+  $('cwLista').innerHTML = (l.length ? l.map(function (c) {
+    return '<div class="box" style="margin-bottom:10px"><b>' + esc(c.nombre) + '</b><p class="note" style="margin:4px 0">' + esc(c.celular) + (c.documento ? ' · Doc. ' + esc(c.documento) : '') + ' · desde ' + esc(c.creado) + ' · ' + c.pedidos + (c.pedidos === 1 ? ' pedido' : ' pedidos') + (c.cliente ? '<br>Cliente: ' + esc(c.cliente) : '') + '</p>' +
+      (c.posible ? '<div class="warn">Su documento es el de ' + esc(c.posible) + '. Revisa el documento en persona antes de unir.</div><button class="btn sec2 full" style="margin-top:8px" data-cwun="' + esc(c.id) + '">Unir con ' + esc(c.posible) + '</button>' : '') +
+      '<div data-cwres="' + esc(c.id) + '"></div><button class="btn sec2 full" style="margin-top:8px" data-cwcl="' + esc(c.id) + '">Dar contraseña temporal</button></div>';
+  }).join('') : '<div class="empty">Todavía no hay cuentas.</div>') + '<p class="note">Da una contraseña temporal solo si la persona escribe desde el mismo celular de la cuenta.</p>';
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-pwtk],[data-pwno],[data-cwun],[data-cwcl]'); if (!b) return;
+  var id;
+  if (id = b.getAttribute('data-pwtk')) return ticketDePW(id, b);
+  if (!b.getAttribute('data-seguro')) { b.setAttribute('data-seguro', '1'); b.textContent = b.hasAttribute('data-pwno') ? 'Sí, cancelar' : b.hasAttribute('data-cwun') ? 'Sí, ya vi el documento' : 'Sí, crear y cerrar su sesión'; return; }
+  b.disabled = true; var mal = function (er) { b.disabled = false; toast(msgErr(er), true); };
+  if (id = b.getAttribute('data-pwno')) run('cancelarPedidoWeb', [id], function (l) { toast('Pedido cancelado. Avísale al cliente.'); recibirPW(l); }, mal);
+  else if (id = b.getAttribute('data-cwun')) run('vincularWeb', [id], function (l) { toast('Cuenta unida.'); pintarCW(l); }, mal);
+  else if (id = b.getAttribute('data-cwcl')) run('claveWeb', [id], function (r) { b.remove(); document.querySelector('[data-cwres="' + id + '"]').innerHTML = '<div class="warn" style="margin-top:8px">Contraseña temporal: <b style="font-size:18px;letter-spacing:1px">' + esc(r.clave) + '</b><br>Envíasela por WhatsApp. No se vuelve a mostrar y al entrar debe cambiarla.</div>'; }, mal);
+});
+setInterval(function () { if (D && TOKEN && navigator.onLine && !document.hidden && !(F && F.guardando) && !document.querySelector('#pwLista [data-seguro],#pwLista [disabled]')) run('pedidosWeb', [], recibirPW, function () {}); }, 60000);
 
 /* ================= Asientos contables (administrador) ================= */
 var PUC = null;
