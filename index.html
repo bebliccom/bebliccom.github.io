@@ -333,7 +333,7 @@ var pesos = function (n) { n = Math.round(n || 0); return (n < 0 ? '-$' : '$') +
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 var norm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
 /* Buscar por palabras: en cualquier orden, sin tildes y sin importar "330 ml" o "330ml". */
-function llano(s) { return norm(s).replace(/(\d)\s+(ml|cc|lt|l|gr|g|kg|und|unid)\b/g, '$1$2').replace(/\bx\s+(\d)/g, 'x$1').replace(/\s+/g, ' ').trim(); }
+function llano(s) { return norm(s).replace(/(\d),(\d)/g, '$1.$2').replace(/-(?=[a-z])/g, ' ').replace(/(\d)\s+(ml|cc|lt|l|gr|g|kg|und|unid)\b/g, '$1$2').replace(/\bx\s+(\d)/g, 'x$1').replace(/\s+/g, ' ').trim(); }
 function coincide(texto, q) { var t = llano(texto); return llano(q).split(' ').every(function (w) { return t.indexOf(w) >= 0; }); }
 function soloNum(v) { return parseInt(String(v == null ? '' : v).replace(/\D/g, ''), 10) || 0; }
 function hoyISO() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -898,6 +898,7 @@ var CT_KEY = 'bebliccom_conteo';
 function leerBorrador() {
   try {
     var b = JSON.parse(localStorage.getItem(CT_KEY) || '{}');
+    Object.keys(b).forEach(function (k) { var n = nomProd(k); if (n !== k && !b[n]) { b[n] = b[k]; delete b[k]; } });   // borrador con el nombre anterior
     Object.keys(b).forEach(function (k) { if (typeof b[k] === 'number') b[k] = { c: b[k] }; });   // borradores de antes de las fechas
     return b;
   } catch (e) { return {}; }
@@ -1951,7 +1952,7 @@ function formProducto(cod) {
   var cw = D.categoriasWeb || ['Cervezas', 'Licores', 'Gaseosas y bebidas', 'Pasabocas'];
   var web = !!(p && p.nombreWeb && p.categoriaWeb);
   var h = cabecera(p ? 'Editar producto' : 'Producto nuevo', p ? esc(p.codigo) : 'El código se asigna solo según la categoría.', p ? p.nombre : '');
-  h += campo('pdNom', 'Nombre (como sale en el recibo)', entrada('pdNom', 'autocomplete="off" style="text-transform:uppercase" value="' + esc(p ? p.nombre : '') + '"'));
+  h += campo('pdNom', 'Nombre (como sale en el recibo)', entrada('pdNom', 'autocomplete="off" placeholder="Ej.: Pilsen lata 330 ml" value="' + esc(p ? p.nombre : '') + '"'));
   h += campo('pdCat', 'Categoría', '<select class="in" id="pdCat">' + opciones(cats, p ? p.categoria : '', p ? '' : 'Elige la categoría') + '</select>');
   h += '<div class="two">' + campo('pdPre', 'Precio de venta', dinero('pdPre', p ? p.precio : 0)) + campo('pdCos', 'Costo por unidad', dinero('pdCos', p ? p.costo : 0)) + '</div>';
   h += '<div id="pdSug" class="note" style="margin:-6px 2px 12px"></div>';
@@ -2779,7 +2780,7 @@ document.addEventListener('click', function (e) {
   if ((b = t.closest('[data-editprod]'))) { formProducto(b.getAttribute('data-editprod')); return; }
   if (t.id === 'pdUsar') { var c = soloNum(val('pdCos')); $('pdPre').value = pesos(Math.ceil(c / 0.75 / 100) * 100); sugerencia(); return; }
   if (t.id === 'pdRet') { $('pdEnvF').style.display = t.checked ? 'block' : 'none'; return; }
-  if (t.id === 'pdWeb') { $('pdWebF').style.display = t.checked ? 'block' : 'none'; if (t.checked && !val('pdNW').trim()) { var n = val('pdNom').trim().toLowerCase(); $('pdNW').value = n.charAt(0).toUpperCase() + n.slice(1); } return; }
+  if (t.id === 'pdWeb') { $('pdWebF').style.display = t.checked ? 'block' : 'none'; if (t.checked && !val('pdNW').trim()) { $('pdNW').value = val('pdNom').trim(); } return; }
 });
 document.addEventListener('input', function (e) { if (e.target.id === 'pdCos' || e.target.id === 'pdPre') setTimeout(sugerencia, 0); });
 
