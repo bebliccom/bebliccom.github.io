@@ -124,7 +124,7 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 <label>Celular (WhatsApp)<input id="rTel" type="tel" inputmode="tel" autocomplete="tel" maxlength="16"></label>
 <label>Contraseña (mínimo 8 caracteres)<span class="pw"><input id="rCla" type="password" autocomplete="new-password" maxlength="72"><button type="button" data-ver="rCla">Mostrar</button></span></label>
 <label>Correo (opcional)<input id="rCor" type="email" inputmode="email" autocomplete="email" maxlength="80"></label>
-<label class="chk"><input id="rAcep" type="checkbox"><span>Soy mayor de 18 años y autorizo a Bebliccom a guardar y usar mis datos para mi cuenta, mis pedidos, la tarjeta de sellos y enviarme promociones, según la Ley 1581 de 2012. Puedo pedir que los corrijan o borren escribiendo a bebliccom@gmail.com.</span></label>
+<label class="chk"><input id="rAcep" type="checkbox"><span>Soy mayor de 18 años y autorizo a Bebliccom a guardar y usar mis datos para mi cuenta, mis pedidos, mis créditos, la tarjeta de sellos y enviarme promociones, según su <a href="datos/" target="_blank" rel="noopener">política de tratamiento de datos</a> y la Ley 1581 de 2012.</span></label>
 <p class="err" id="rErr" role="alert"></p><button class="btn" id="rBtn" type="submit">Crear mi cuenta</button></form></div>
 <p class="small">Con tu cuenta ves tus pedidos y repites los de siempre. También puedes pedir sin cuenta.</p></div>
 <div id="ctaDentro" hidden>
@@ -159,7 +159,7 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 <p>Con <b>10 sellos</b> te llevas gratis <b>una gaseosa personal o un pasabocas</b> a elección. Tus sellos salen en cada recibo.</p>
 <p class="small" style="margin-top:8px">Al comprar, dinos tu nombre o tu documento para sumar el sello. El premio no aplica para licores ni cigarrillos y no se cambia por dinero.</p><p style="margin-top:10px"><button class="btn" id="irCta" type="button">Crear mi cuenta</button></p></div>
 <div class="box"><h3>Contacto</h3><p><a href="https://wa.me/573116054569" target="_blank" rel="noopener">WhatsApp 311 605 4569</a></p><p><a href="https://www.instagram.com/bebliccom/" target="_blank" rel="noopener">Instagram @bebliccom</a></p><p><a href="mailto:bebliccom@gmail.com">Correo bebliccom@gmail.com</a></p></div>
-<p class="legal">El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad. © 2026 Bebliccom</p>
+<p class="legal">El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad. © 2026 Bebliccom · <a href="datos/" target="_blank" rel="noopener">Política de tratamiento de datos</a></p>
 </section>
 </main>
 
@@ -360,7 +360,7 @@ function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Cont
  .then(function(d){if(d&&d.productos){cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261222g';
+var VER='pedidos-20261222h';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}

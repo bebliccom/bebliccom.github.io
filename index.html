@@ -253,6 +253,7 @@ main.conCarro{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
       <div class="note">Inventario, cartera y saldos al momento exacto; ventas, compras, gastos, ajustes y caja de las fechas elegidas.</div>
       <div class="two"><div class="fld"><label for="xlDesde">Desde</label><input class="in" id="xlDesde" type="date"></div><div class="fld"><label for="xlHasta">Hasta</label><input class="in" id="xlHasta" type="date"></div></div>
       <button class="btn full" id="xlOk" type="button">Descargar Excel</button><div id="xlErr"></div></div>
+    <div class="turno" id="cpaCaja"></div>
     <div class="sec">Hoy</div>
     <div class="kpis" id="kHoy"></div>
     <div class="box" id="medios"></div>
@@ -356,7 +357,8 @@ var RPC = {
   iniciarTurno: ['iniciar_turno', ['t']], saldoGeneral: ['saldo_general', []], canjearPremio: ['canjear_premio', ['c']],
   guardarProveedor: ['guardar_proveedor', ['p']], guardarCategoria: ['guardar_categoria', ['p_actual', 'p_nuevo']],
   listarCompras: ['listar_compras', ['p_desde', 'p_hasta']], listarRecibos: ['listar_recibos', ['p_desde', 'p_hasta', 'p_q']], historialTicket: ['historial_ticket', ['p_ref']], buscarCompras: ['buscar_compras', ['p_desde', 'p_hasta', 'p_q']], listarPedidos: ['listar_pedidos', ['p_desde', 'p_hasta', 'p_q']],
-  guardarPedido: ['guardar_pedido', ['p']], estadoPedido: ['estado_pedido', ['p_id', 'p_estado']], recibirPedido: ['recibir_pedido', ['p_id', 'p_oc']], estadoNegocio: ['estado_negocio', []], exportarDatos: ['exportar_datos', ['p_desde', 'p_hasta']]
+  guardarPedido: ['guardar_pedido', ['p']], estadoPedido: ['estado_pedido', ['p_id', 'p_estado']], recibirPedido: ['recibir_pedido', ['p_id', 'p_oc']], estadoNegocio: ['estado_negocio', []], exportarDatos: ['exportar_datos', ['p_desde', 'p_hasta']],
+  copiaEstado: ['copia_estado', []], copiaActivar: ['copia_activar', []], copiaAhora: ['copia_ahora', []]
 };
 /* Llama al servidor. Si la sesión venció, vuelve a pedir el PIN. Sin internet, el error dice "sin conexión". */
 function run(fn, args, ok, fail) {
@@ -672,7 +674,7 @@ function formCliente(cod) {
   h += campo('clDoc', 'Documento (para sumar sellos)', entrada('clDoc', 'inputmode="numeric" autocomplete="off" value="' + esc(c ? c.documento : '') + '"'));
   h += campo('clCor', 'Correo (opcional)', entrada('clCor', 'type="email" inputmode="email" autocomplete="off" value="' + esc(c ? (c.correo || '') : '') + '"'));
   if (admin()) h += '<div class="two">' + campo('clCupo', 'Cupo de crédito', dinero('clCupo', c ? c.cupo : 20000)) + campo('clPlazo', 'Plazo (días)', entrada('clPlazo', 'inputmode="numeric" value="' + (c ? c.plazo : 15) + '"')) + '</div>';
-  else h += '<p class="note">El cupo y el plazo del crédito los define el administrador.</p>';
+  else h += '<p class="note">' + (c ? 'El cupo y el plazo del crédito los define el administrador.' : 'Queda con cupo $0: el administrador recibe un aviso y define cuánto se le puede fiar.') + '</p>';
   h += campo('clNotas', 'Notas (opcional)', entrada('clNotas', 'autocomplete="off" value="' + esc(c ? c.notas : '') + '"'));
   h += pie(c ? 'Guardar cambios' : 'Crear cliente');
   abrirPanel(h);
@@ -1453,6 +1455,13 @@ document.addEventListener('click', function (e) {
 var IRPUSH = ''; try { IRPUSH = new URLSearchParams(location.search).get('ir') || ''; if (IRPUSH) history.replaceState(null, '', location.pathname); } catch (e) {}
 function irPush() {
   var x = IRPUSH; if (!x || !D || !TOKEN) return; IRPUSH = '';
+  if (/^cliente:/.test(x)) {   // cliente creado por un vendedor: abrir su cupo
+    if (!admin()) return;
+    if (F) return toast('Termina lo que tienes abierto y revisa el cliente nuevo.');
+    var cn = x.slice(8);
+    if (D.clientes.some(function (c) { return c.codigo === cn; })) formCupo(cn); else IRPUSH = x;
+    return;
+  }
   if (['pedidosWeb', 'abonosWeb', 'cuentasWeb'].indexOf(x) < 0 || (x === 'cuentasWeb' && !admin())) return;
   if (F) return toast('Termina lo que tienes abierto y revisa ' + (x === 'pedidosWeb' ? 'Pedidos web.' : x === 'abonosWeb' ? 'Abonos web.' : 'Cuentas web.'));
   ir(x);
@@ -2468,6 +2477,7 @@ document.addEventListener('input', function (e) { if (e.target.id === 'vnQ') { c
 /* ================= Estado del negocio ================= */
 var EN = { r: null, t: 0, cargando: false };
 function pintarEstado(forzar) {
+  pintarCopia();
   if (!$('xlDesde').value) { $('xlDesde').value = D.hoy.slice(0, 8) + '01'; $('xlHasta').value = D.hoy; $('xlHasta').max = D.hoy; }
   if (EN.r && !forzar && Date.now() - EN.t < 60000) return dibujarEstado();
   if (EN.cargando) return; EN.cargando = true;
@@ -2491,6 +2501,95 @@ function dibujarEstado() {
       k('Ventas del mes', pesos(m.ventas)) + k('Ganancia del mes', pesos(m.ganancia)) + '</div>' +
     '<p class="note" style="margin:-4px 2px 12px">Unidades e inventario valorizado incluyen todo lo que hay en existencia (envases incluidos), igual que la hoja "Inventario" del Excel. Ganancia del mes = ventas − costo de lo vendido − gastos.</p>';
 }
+/* ================= Copia de seguridad ================= */
+/* Programa que corre en el Google del negocio. La clave se crea al prepararlo; la base solo guarda su huella. */
+function codigoCopia(clave) {
+  return [
+'// Bebliccom · copia de seguridad de cada noche. No compartas este código: lleva la clave de la copia.',
+'var DIR = ' + JSON.stringify(BEB_CONFIG.url) + ', PUB = ' + JSON.stringify(BEB_CONFIG.anonKey) + ', CLAVE = ' + JSON.stringify(clave) + ';',
+'var CARPETA = "Bebliccom · Respaldos", DIAS = 30;',
+'',
+'function activar() {   // se ejecuta una sola vez',
+'  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });',
+'  copiar();',
+'  ScriptApp.newTrigger("copiar").timeBased().everyDays(1).atHour(5).inTimezone("America/Bogota").create();',
+'  Logger.log("LISTO: primera copia guardada. Las demás salen solas cada madrugada.");',
+'}',
+'function pedir(funcion, datos) {',
+'  datos.p_clave = CLAVE;',
+'  var r = UrlFetchApp.fetch(DIR + "/rest/v1/rpc/" + funcion, { method: "post", contentType: "application/json", headers: { apikey: PUB }, payload: JSON.stringify(datos), muteHttpExceptions: true });',
+'  if (r.getResponseCode() >= 300) throw new Error("La base no entregó la copia: " + r.getContentText().slice(0, 200));',
+'  return r.getContentText("UTF-8");',
+'}',
+'function carpeta() {',
+'  var p = PropertiesService.getScriptProperties(), id = p.getProperty("carpeta");',
+'  if (id) try { var c = DriveApp.getFolderById(id); if (!c.isTrashed()) return c; } catch (e) {}',
+'  var n = DriveApp.createFolder(CARPETA); p.setProperty("carpeta", n.getId()); return n;',
+'}',
+'function copiar() {',
+'  var texto = pedir("copia_diaria", {}), o = JSON.parse(texto);',
+'  if (!o.tablas || !o.tablas.productos || !o.tablas.productos.length) throw new Error("La copia llegó vacía; no se borró ninguna anterior.");',
+'  var c = carpeta(), nombre = "Bebliccom copia " + o.momento.replace(":", "h") + ".json";',
+'  var f = c.createFile(nombre, texto, "application/json");',
+'  if (JSON.parse(f.getBlob().getDataAsString("UTF-8")).filas !== o.filas) throw new Error("El archivo quedó incompleto.");',
+'  var l = [], it = c.getFiles();',
+'  while (it.hasNext()) { var x = it.next(); if (x.getName().indexOf("Bebliccom copia ") === 0) l.push(x); }',
+'  l.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });',
+'  var limite = Date.now() - DIAS * 864e5;',
+'  l.forEach(function (x, i) { if (i >= 7 && x.getDateCreated().getTime() < limite) x.setTrashed(true); });   // siempre quedan al menos 7',
+'  pedir("copia_lista", { p_filas: o.filas, p_archivo: nombre });',
+'}'].join('\n');
+}
+function pintarCopia() {
+  if (!$('cpaCaja') || !admin()) return;
+  if (!$('cpaCaja').innerHTML) $('cpaCaja').innerHTML = '<h3>Copia de seguridad</h3><div class="note">Revisando…</div>';
+  run('copiaEstado', [], function (c) {
+    var cu = c.ultima ? fechaCorta(c.ultima.slice(0, 10)) + ' a las ' + c.ultima.slice(11) : '';
+    $('cpaCaja').innerHTML = '<h3>Copia de seguridad</h3>' +
+      (!c.activa ? '<div class="warn" style="margin:8px 0 10px">La copia automática no está activa. Si algo se borra, no se puede recuperar.</div>'
+        : c.atrasada ? '<div class="err" style="margin:8px 0 10px">' + (cu ? 'La última copia fue el ' + esc(cu) + '. Debería haber una más reciente: revisa el programa en Google.' : 'La copia se preparó, pero todavía no ha llegado ninguna. Termina los pasos en Google.') + '</div>'
+        : cu ? '<div class="note" style="color:var(--grn);font-weight:600">Activa · última copia: ' + esc(cu) + ' (' + Number(c.filas).toLocaleString('es-CO') + ' registros)</div><div class="note">Sale sola cada madrugada al Google Drive del negocio, en la carpeta "Bebliccom · Respaldos". Se guardan 30 días.</div>'
+        : '<div class="note">Esperando la primera copia. Termina los pasos en Google.</div>') +
+      '<div class="acts" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><button class="btn full' + (c.activa ? ' sec2' : '') + '" id="cpaPrep" type="button">' + (c.activa ? 'Volver a preparar la copia' : 'Activar copia automática') + '</button>' +
+      '<button class="btn sec2 full" id="cpaYa" type="button">Descargar copia completa ahora</button></div><div id="cpaErr"></div>';
+    $('cpaPrep').setAttribute('data-activa', c.activa ? '1' : '');
+  }, function (e) { $('cpaCaja').innerHTML = '<h3>Copia de seguridad</h3><div class="note">' + esc(msgErr(e)) + '</div>'; });
+}
+function formCopia(activa) {
+  F = { tipo: 'copia', codigo: '' };
+  abrirPanel(cabecera('Copia automática', 'Se hace una sola vez, mejor desde un computador') +
+    (activa ? '<div class="warn">Ya hay una copia preparada. Si copias un código nuevo, el anterior deja de funcionar.</div>' : '') +
+    '<ol style="padding-left:20px;line-height:1.55;margin:0 0 12px"><li>Toca <b>Copiar el código</b>.</li><li>Abre <b>Google Apps Script</b> con la cuenta <b>bebliccom@gmail.com</b>.</li><li>Borra lo que aparece, <b>pega el código</b> y guarda con el ícono del disquete.</li><li>Arriba, en la lista de funciones, elige <b>activar</b> y toca <b>Ejecutar</b>.</li><li>Google pide permiso. Como el programa es tuyo y no está verificado, sale un aviso: toca <b>Configuración avanzada</b>, luego <b>Ir al proyecto</b> y <b>Permitir</b>.</li><li>Cuando abajo diga <b>LISTO</b>, vuelve aquí y toca <b>Ya terminé</b>.</li></ol>' +
+    '<button class="btn full" id="cpaCod" type="button">Copiar el código</button><a class="btn sec2 full" style="margin-top:8px;text-decoration:none" href="https://script.google.com/create" target="_blank" rel="noopener">Abrir Google Apps Script</a>' +
+    '<button class="btn sec2 full" id="cpaFin" type="button" style="margin-top:8px">Ya terminé</button><div id="fErr" style="margin-top:10px"></div>' +
+    '<p class="note">El código lleva una clave que solo sirve para sacar la copia: no permite cambiar ni borrar nada. No lo mandes por chat ni por WhatsApp.</p>');
+}
+function copiarCodigo(b) {
+  var f = F, listo = function () { b.disabled = false; b.textContent = 'Código copiado'; toast('Código copiado. Pégalo en Google Apps Script.'); };
+  var amano = function () { b.disabled = false; b.textContent = 'Copiar el código'; $('fErr').innerHTML = '<p class="note">Copia todo este texto:</p><textarea class="in" id="cpaTxt" readonly rows="6" style="width:100%;font-family:monospace;font-size:12px"></textarea>'; $('cpaTxt').value = f.codigo; $('cpaTxt').focus(); $('cpaTxt').select(); };
+  var poner = function () { if (F !== f) return; if (navigator.clipboard) navigator.clipboard.writeText(f.codigo).then(listo, amano); else amano(); };
+  if (f.codigo) return poner();
+  b.disabled = true; b.textContent = 'Preparando…';
+  run('copiaActivar', [], function (r) { f.codigo = codigoCopia(r.clave); poner(); }, function (e) { b.disabled = false; b.textContent = 'Copiar el código'; if ($('fErr')) $('fErr').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
+}
+document.addEventListener('click', function (e) {
+  var b = e.target;
+  if (b.id === 'cpaPrep') formCopia(!!b.getAttribute('data-activa'));
+  else if (b.id === 'cpaCod' && F && F.tipo === 'copia') copiarCodigo(b);
+  else if (b.id === 'cpaFin') run('copiaEstado', [], function (c) {
+    if (c.ultima) { cerrarSheet(true); pintarCopia(); toast('Copia automática activa.'); }
+    else $('fErr').innerHTML = '<div class="err">Todavía no ha llegado ninguna copia. Revisa que elegiste <b>activar</b> y que abajo dice LISTO.</div>';
+  }, function (x) { $('fErr').innerHTML = '<div class="err">' + esc(msgErr(x)) + '</div>'; });
+  else if (b.id === 'cpaYa') {
+    b.disabled = true; b.textContent = 'Preparando…';
+    var fin = function () { b.disabled = false; b.textContent = 'Descargar copia completa ahora'; };
+    run('copiaAhora', [], function (r) {
+      var a = document.createElement('a'), n = 'Bebliccom copia ' + r.momento.replace(':', 'h') + '.json';
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(r)], { type: 'application/json' })); a.download = n; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000); fin(); toast('Copia descargada: ' + n);
+    }, function (x) { fin(); $('cpaErr').innerHTML = '<div class="err" style="margin-top:10px">' + esc(msgErr(x)) + '</div>'; });
+  }
+});
 /* Excel (.xlsx) armado en el celular, sin librerías */
 var CRC = (function () { var t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
