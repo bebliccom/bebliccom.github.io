@@ -1634,8 +1634,11 @@ $('tkBan').addEventListener('click', function (e) {
 function formCobro() {
   if (!CART.length) return;
   F = { tipo: 'cobro', medio: 'Efectivo' };
-  var h = cabecera(TICKET ? 'Ticket ' + TICKET.nombre : 'Cobrar', TICKET ? 'Cobra al final o guarda lo que agregaste' : '');
+  var h = cabecera(TICKET ? 'Ticket ' + TICKET.nombre : 'Cobrar', TICKET ? 'Agrega productos, cobra o guarda los cambios' : '');
   h += '<div class="box" id="cbLineas"></div>';
+  h += '<div class="fld"><label for="cbBus">Agregar más productos</label><div class="srow"><input class="search" id="cbBus" type="search" placeholder="Buscar o escanear producto" autocomplete="off" enterkeyhint="search">' +
+    '<button class="scanb" id="cbScan" type="button" aria-label="Escanear con la cámara">' + $('btnScan').innerHTML + '</button></div><div class="list" id="cbEnc" style="margin-top:8px"></div>' +
+    '<button type="button" class="mini" id="cbVer" style="margin-top:8px">Ver todos los productos</button></div>';
   h += '<div class="fld"><span class="lb">Medio de pago</span><div class="chips wrap" id="cbMedio" role="group">' +
     D.medios.concat(['Crédito cliente']).map(function (m) { return '<button type="button" class="chip" data-pick="cbMedio" data-val="' + esc(m) + '" aria-pressed="' + (m === 'Efectivo') + '">' + (m === 'Crédito cliente' ? 'Crédito' : esc(m)) + '</button>'; }).join('') + '</div></div>';
   h += '<div class="fld"><button type="button" class="mini" id="cbDiv" aria-pressed="false">Dividir el pago en dos medios</button></div>';
@@ -1673,6 +1676,52 @@ function pintarCobro() {
   $('cbQuick').innerHTML = sug.slice(0, 4).map(function (v, i) { return '<button type="button" class="mini" data-rec="' + v + '">' + (i === 0 ? 'Exacto' : pesos(v)) + '</button>'; }).join('');
   previaCobro();
 }
+/* Agregar productos sin salir del cobro. Se conservan el medio de pago, el cliente y lo escrito. */
+function buscarEnCobro() {
+  var q = val('cbBus').trim(), el = $('cbEnc'); if (!el) return;
+  if (!q) { el.innerHTML = ''; return; }
+  var l = D.productos.filter(function (p) { return p.activo && (/^\d{6,}$/.test(q) ? String(p.barras || '').indexOf(q) >= 0 : coincide(p.nombre + ' ' + p.codigo, q)); })
+    .sort(function (a, b) { return (disponible(b.codigo) > 0) - (disponible(a.codigo) > 0) || a.nombre.localeCompare(b.nombre); });
+  el.innerHTML = l.length ? l.slice(0, 6).map(function (p) {
+    var d = disponible(p.codigo), n = enCarro(p.codigo);
+    return '<button type="button" class="card" data-cbadd="' + esc(p.codigo) + '"' + (d < 1 ? ' style="opacity:.55"' : '') + '><div><div class="n">' + esc(p.nombre) + '</div><div class="s">' + (d < 1 ? 'Sin existencias' : 'quedan ' + d) + (n ? ' · llevas ' + n : '') + '</div></div><div class="r"><div class="amt">' + pesos(p.precio) + '</div></div></button>';
+  }).join('') + (l.length > 6 ? '<p class="note">Hay ' + (l.length - 6) + ' más. Escribe otra palabra.</p>' : '') : '<p class="note">No encuentro ese producto.</p>';
+}
+/* Cambia la cuenta y, si el efectivo era "Exacto", lo deja exacto con el total nuevo. */
+function cambiarCuenta(fn) {
+  var ef = function () { return pagosCobro().filter(function (p) { return p.medio === 'Efectivo'; })[0]; };
+  var a = ef(), exacto = a && val('cbRec') !== '' && soloNum(val('cbRec')) === a.valor;
+  fn(); if (!CART.length) return;
+  if (exacto && (a = ef())) $('cbRec').value = pesos(a.valor);
+  pintarCobro();
+}
+function sumarEnCobro(cod) {
+  var antes = enCarro(cod);
+  cambiarCuenta(function () { agregar(cod, false); });
+  return enCarro(cod) > antes;
+}
+function escanearCobro() {
+  abrirEscaner('Escanear productos', 'Cada lectura suma uno a la cuenta', function (cod) {
+    var p = productoPorBarras(cod);
+    if (!p) { $('camMsg').innerHTML = '<div class="warn">El código <b>' + esc(cod) + '</b> no está registrado.</div>'; return; }
+    $('camMsg').innerHTML = sumarEnCobro(p.codigo) ? '<b style="color:var(--grn)">+1 ' + esc(p.nombre) + '</b> · total ' + pesos(totalCobro()) : '<div class="err">Sin existencias de ' + esc(p.nombre) + '.</div>';
+  }, 'cobro', true);
+}
+document.addEventListener('click', function (e) {
+  if (!F || F.tipo !== 'cobro') return;
+  var b = e.target.closest('[data-cbadd]');
+  if (b) { var p = prodCod(b.getAttribute('data-cbadd')); if (sumarEnCobro(p.codigo)) { toast('+1 ' + p.nombre + ' · total ' + pesos(totalCobro())); $('cbBus').value = ''; } buscarEnCobro(); $('cbBus').focus(); return; }
+  if (e.target.closest('#cbScan')) { escanearCobro(); return; }
+  if (e.target.id === 'cbVer') { cerrarSheet(true); vista = 'vender'; pintar(); window.scrollTo(0, 0); }
+});
+document.addEventListener('input', function (e) { if (e.target.id === 'cbBus') buscarEnCobro(); });
+document.addEventListener('keydown', function (e) {   // lector Bluetooth/USB o Enter
+  if (e.target.id !== 'cbBus' || e.key !== 'Enter') return;
+  e.preventDefault();
+  var q = val('cbBus').trim(), p = q && (productoPorBarras(q) || D.productos.filter(function (x) { return x.activo && x.codigo.toLowerCase() === q.toLowerCase(); })[0]);
+  if (!p) { var l = document.querySelectorAll('#cbEnc [data-cbadd]'); if (l.length === 1) p = prodCod(l[0].getAttribute('data-cbadd')); }
+  if (p) { if (sumarEnCobro(p.codigo)) toast('+1 ' + p.nombre + ' · total ' + pesos(totalCobro())); $('cbBus').value = ''; buscarEnCobro(); }
+});
 function totalCobro() { return Math.max(0, totalCarro() - (admin() ? soloNum(val('cbDesc')) : 0)); }
 /* Partes del pago: [{medio, valor}]. Con pago dividido, el primer medio paga lo escrito y el segundo el resto. */
 function pagosCobro() {
@@ -1809,7 +1858,7 @@ function abrirEscaner(titulo, sub, alLeer, modo, sobre) {
   if (sobre) {
     cerrarOv(); pararCamara();
     var ov = document.createElement('div'); ov.id = 'camOv'; ov.className = 'camov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', titulo);
-    ov.innerHTML = '<div class="camovIn"><div class="ph"><div><h2>' + esc(titulo) + '</h2><div class="note">' + sub + '</div></div><button class="x" id="camX" type="button" aria-label="Cerrar">×</button></div>' + cuerpo + '<button class="btn full" id="camListo" type="button" style="margin-top:12px">Listo, volver a la compra</button></div>';
+    ov.innerHTML = '<div class="camovIn"><div class="ph"><div><h2>' + esc(titulo) + '</h2><div class="note">' + sub + '</div></div><button class="x" id="camX" type="button" aria-label="Cerrar">×</button></div>' + cuerpo + '<button class="btn full" id="camListo" type="button" style="margin-top:12px">Listo, volver ' + (F && F.tipo === 'cobro' ? 'al cobro' : 'a la compra') + '</button></div>';
     document.body.appendChild(ov);
   } else {
     F = { tipo: 'scan' };
@@ -3170,7 +3219,7 @@ function abrirTicket(id) {
   CART = t.lineas.map(function (l) { return { k: l.codigo + (l.sinEnvase ? '|s' : ''), codigo: l.codigo, sinEnvase: !!l.sinEnvase, cant: l.cantidad }; });
   TICKET = { id: t.id, nombre: t.nombre, cliente: t.cliente, version: t.version };
   guardarCarro(); cerrarSheet(true); vista = 'vender'; $('qVen').value = ''; pintar(); window.scrollTo(0, 0);
-  toast('Ticket "' + t.nombre + '" abierto. Agrega productos y toca Guardar o Cobrar.');
+  formCobro();   // directo a la cuenta: ahí se agrega, se cobra o se guarda
 }
 function guardarDesdeCobro(btn) {
   var cliTxt = val('cbCli').trim(), c = cliTxt ? clientePorNombre(cliTxt) : null;
@@ -3388,9 +3437,9 @@ document.addEventListener('click', function (e) {
   var b3 = e.target.closest('[data-env]');
   if (b3) { agregar(b3.getAttribute('data-env'), !!b3.getAttribute('data-sin')); cerrarSheet(true); }
   var b4 = e.target.closest('[data-cq]');
-  if (b4) { cambiarCant(b4.getAttribute('data-cq'), Number(b4.getAttribute('data-d'))); if (!CART.length) cerrarSheet(true); else pintarCobro(); }
+  if (b4) { cambiarCuenta(function () { cambiarCant(b4.getAttribute('data-cq'), Number(b4.getAttribute('data-d'))); }); if (!CART.length) cerrarSheet(true); else buscarEnCobro(); }
   var b6 = e.target.closest('[data-addenv]');
-  if (b6) { agregar(b6.getAttribute('data-addenv'), false); pintarCobro(); return; }
+  if (b6) { sumarEnCobro(b6.getAttribute('data-addenv')); return; }
   if (e.target.id === 'cbDiv' && F && F.tipo === 'cobro') { F.div = !F.div; pintarCobro(); return; }
   if (e.target.id === 'cbVaciar') { CART = []; TICKET = null; guardarCarro(); cerrarSheet(true); pintar(); }
   if (e.target.id === 'tkGuardar') { guardarDesdeCobro(e.target); }
