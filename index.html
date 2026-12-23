@@ -508,16 +508,18 @@ function abrirCliente(k) {
   h += '<div class="sec">Créditos abiertos (' + abiertos.length + ')</div>';
   h += abiertos.length ? '<div class="box">' + abiertos.map(function (c) { return filaCredito(c, k); }).join('') + '</div>' : '<p class="note">No tiene créditos abiertos.</p>';
   var cerrados = x.creditos.filter(function (c) { return c.saldo <= 0; });
-  if (cerrados.length) h += '<div class="sec">Pagados (' + cerrados.length + ')</div><div class="box">' + cerrados.map(function (c) { return filaCredito(c); }).join('') + '</div>';
+  if (cerrados.length) h += '<div class="sec">Pagados (' + cerrados.length + ')</div><div class="box">' + cerrados.map(function (c) { return filaCredito(c, k, true); }).join('') + '</div>';
   h += '<div class="sec">Abonos (' + abs.length + ')</div>';
   h += abs.length ? '<div class="box">' + abs.map(function (a) { return '<div class="row"><span>' + esc(a.fecha || 'Sin fecha') + ' · ' + esc(a.credito) + '<br><span class="note">' + esc(a.medio) + '</span></span><strong>' + pesos(a.valor) + '</strong></div>'; }).join('') + '</div>' : '<p class="note">Sin abonos registrados.</p>';
   if (cli.plazo) h += '<p class="note">Cupo ' + pesos(cli.cupo) + ' · plazo ' + cli.plazo + ' días.' + (cli.documento ? ' · Doc. ' + esc(cli.documento) : '') + '</p>';
   abrirPanel(h);
 }
 
-function filaCredito(c, k) {
+function filaCredito(c, k, pagado) {
+  var rc = String(c.recibo || '').replace(/^#/, '').trim();
   var info = [c.fecha || 'Sin fecha', c.recibo ? 'Recibo ' + c.recibo : '', c.limite ? 'Vence ' + c.limite : '', c.diasMora ? c.diasMora + ' días de mora' : ''].filter(Boolean).join(' · ');
-  return '<div class="row"><span><strong>' + esc(c.id) + '</strong> · ' + pesos(c.valor) + '<br><span class="note">' + esc(info) + (c.abonado ? ' · abonado ' + pesos(c.abonado) : '') + (c.notas ? ' · ' + esc(c.notas) : '') + '</span></span><span style="text-align:right;flex:0 0 auto"><strong>' + pesos(c.saldo) + '</strong>' + (k && c.saldo > 0 ? '<br><button class="mini" style="margin-top:6px" data-abono="' + esc(k) + '" data-cre="' + esc(c.id) + '">Abonar</button>' : '') + '</span></div>';
+  return '<div class="row"><span><strong>' + esc(c.id) + '</strong> · ' + pesos(c.valor) + '<br><span class="note">' + esc(info) + (c.abonado ? ' · abonado ' + pesos(c.abonado) : '') + (c.notas ? ' · ' + esc(c.notas) : '') + '</span></span><span style="text-align:right;flex:0 0 auto"><strong>' + pesos(c.saldo) + '</strong>' + (k && !pagado && c.saldo > 0 ? '<br><button class="mini" style="margin-top:6px" data-abono="' + esc(k) + '" data-cre="' + esc(c.id) + '">Abonar</button>' : '') +
+    (k && rc ? '<br><button class="mini" style="margin-top:6px" data-rc="' + esc(rc) + '" data-rcv="' + esc(k) + '" aria-label="Ver el recibo ' + esc(rc) + '">Ver recibo</button>' : '') + '</span></div>';
 }
 
 /* ---------- Panel y utilidades de formularios ---------- */
@@ -3411,12 +3413,12 @@ var RC = null;
 function mostrarRecibo(r) {
   RC = r; F = null;
   var tel = telWa(r.telefono);
-  var h = cabecera(r.numero ? 'Recibo ' + r.numero : 'Recibo', r.anulado ? 'Esta venta fue anulada.' : '') + htmlRecibo(r) +
+  var h = cabecera(r.numero ? 'Recibo ' + r.numero : 'Recibo', r.anulado ? 'Esta venta fue anulada.' : '', r.volver) + htmlRecibo(r) +
     '<div class="acts"><button class="btn" id="rcShare" disabled>Preparando recibo…</button>' +
     '<a class="btn sec2" target="_blank" rel="noopener" href="https://wa.me/' + tel + '?text=' + encodeURIComponent(textoRecibo(r)) + '">Enviar texto por WhatsApp' + (tel ? '' : ' (elegir chat)') + '</a></div>' +
     (admin() && r.numero && !r.anulado ? '<div id="rcAnul" class="acts">' + (r.lineas.some(function (l) { return l.cant - (l.devuelto || 0) > 0; }) ? '<button class="mini" id="rcDevolver">Devolver productos</button>' : '') + '<button class="mini red" id="rcAnular">Anular esta venta</button></div>' : '') +
     (admin() && r.numero ? '<button class="mini" id="rcHist" style="margin-top:10px">Historial del ticket</button>' : '') +
-    '<button class="btn sec2 full" data-close style="margin-top:12px">Listo · nueva venta</button>';
+    (r.volver ? '<button class="btn sec2 full" data-volver="' + esc(r.volver) + '" style="margin-top:12px">Volver al cliente</button>' : '<button class="btn sec2 full" data-close style="margin-top:12px">Listo · nueva venta</button>');
   abrirPanel(h);
   prepararImagenRecibo(r);
 }
@@ -3429,11 +3431,11 @@ document.addEventListener('click', function (e) {
   if (e.target.id === 'rcDevolver' && RC) { formDevolucion(RC); return; }
   if (e.target.id === 'rcAnularOk') {
     var b = e.target; b.disabled = true; b.textContent = 'Anulando…';
-    run('anularVenta', [RC.numero, val('rcMot')], function (r) { toast('Recibo ' + r.numero + ' anulado.'); mostrarRecibo(r); cargar(true); },
+    run('anularVenta', [RC.numero, val('rcMot')], function (r) { r.volver = RC.volver; toast('Recibo ' + r.numero + ' anulado.'); mostrarRecibo(r); cargar(true); },
       function (er) { b.disabled = false; b.textContent = 'Anular recibo ' + RC.numero; toast('No se anuló: ' + msgErr(er), true); });
   }
   var b2 = e.target.closest('[data-rc]');
-  if (b2) { b2.disabled = true; run('verRecibo', [b2.getAttribute('data-rc')], mostrarRecibo, function (er) { b2.disabled = false; toast(msgErr(er), true); }); }
+  if (b2) { b2.disabled = true; run('verRecibo', [b2.getAttribute('data-rc')], function (r) { r.volver = b2.getAttribute('data-rcv') || ''; mostrarRecibo(r); }, function (er) { b2.disabled = false; toast(msgErr(er), true); }); }
   var b3 = e.target.closest('[data-env]');
   if (b3) { agregar(b3.getAttribute('data-env'), !!b3.getAttribute('data-sin')); cerrarSheet(true); }
   var b4 = e.target.closest('[data-cq]');
