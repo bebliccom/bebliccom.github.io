@@ -7,7 +7,7 @@
 <meta property="og:type" content="website"><meta property="og:site_name" content="Bebliccom"><meta property="og:title" content="Bebliccom · Pide a domicilio"><meta property="og:url" content="https://bebliccom.github.io/pedidos/">
 <meta property="og:description" content="Pide cerveza, licores, gaseosas y pasabocas a domicilio en Apartadó, Antioquia. Mira los precios, arma tu pedido en línea y envíalo por WhatsApp.">
 <meta property="og:image" content="https://bebliccom.github.io/logo-512.png"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest?v=2">
 <link rel="icon" type="image/png" href="../logo-192.png">
 <link rel="apple-touch-icon" href="../logo-apple-180.png">
 <meta name="apple-mobile-web-app-title" content="Bebliccom">
@@ -395,7 +395,7 @@ function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Cont
  .then(function(d){if(d&&d.productos){TOP=d.top||[];try{localStorage.setItem('bebliccomCat',JSON.stringify(d))}catch(e){}cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261223e';
+var VER='pedidos-20261223f';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
