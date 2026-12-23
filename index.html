@@ -356,7 +356,7 @@ var RPC = {
   recibosDelDia: ['recibos_del_dia', ['p_dia']], anularVenta: ['anular_venta', ['p_numero', 'p_motivo']],
   devolverProductos: ['devolver_productos', ['p_numero', 'p_items', 'p_motivo']], ticketsAbiertos: ['tickets_abiertos', []],
   guardarTicket: ['guardar_ticket', ['t']], cancelarTicket: ['cancelar_ticket', ['p_id', 'p_motivo']],
-  pedidosWeb: ['pedidos_web_lista', []], cancelarPedidoWeb: ['cancelar_pedido_web', ['p_id']], estadoPedidoWeb: ['estado_pedido_web', ['p_id', 'p_estado']], cuentasWeb: ['cuentas_web_lista', []], claveWeb: ['clave_temporal_web', ['p_id']], cambiarCupo: ['cambiar_cupo', ['p_cliente', 'p_cupo', 'p_plazo']], revisarCuenta: ['revisar_cuenta_web', ['p_id', 'p_aprobar', 'p_cupo', 'p_motivo']], editarCuenta: ['editar_cuenta_web', ['p_id', 'c']], usuariosLista: ['usuarios_lista', []], usuarioActivar: ['usuario_activar', ['p_id', 'p_activo']], pushClave: ['push_clave', []], pushGuardar: ['push_guardar', ['s']], pushQuitar: ['push_quitar', ['p_endpoint']], pushPrueba: ['push_prueba', []], vincularWeb: ['vincular_cuenta_web', ['p_id', 'p_cliente']], abonosWeb: ['abonos_web_lista', []], resolverAbonoWeb: ['resolver_abono_web', ['p_id', 'p_valor', 'p_motivo']],
+  pedidosWeb: ['pedidos_web_lista', []], cancelarPedidoWeb: ['cancelar_pedido_web', ['p_id', 'p_motivo']], aceptarPedidoWeb: ['aceptar_pedido_web', ['p_id', 'p_domicilio']], pagoPedidoWeb: ['pago_pedido_web', ['p_id', 'p_llego']], estadoPedidoWeb: ['estado_pedido_web', ['p_id', 'p_estado']], cuentasWeb: ['cuentas_web_lista', []], claveWeb: ['clave_temporal_web', ['p_id']], cambiarCupo: ['cambiar_cupo', ['p_cliente', 'p_cupo', 'p_plazo']], revisarCuenta: ['revisar_cuenta_web', ['p_id', 'p_aprobar', 'p_cupo', 'p_motivo']], editarCuenta: ['editar_cuenta_web', ['p_id', 'c']], usuariosLista: ['usuarios_lista', []], usuarioActivar: ['usuario_activar', ['p_id', 'p_activo']], pushClave: ['push_clave', []], pushGuardar: ['push_guardar', ['s']], pushQuitar: ['push_quitar', ['p_endpoint']], pushPrueba: ['push_prueba', []], vincularWeb: ['vincular_cuenta_web', ['p_id', 'p_cliente']], abonosWeb: ['abonos_web_lista', []], resolverAbonoWeb: ['resolver_abono_web', ['p_id', 'p_valor', 'p_motivo']],
   guardarCliente: ['guardar_cliente', ['c']], registrarCredito: ['registrar_credito', ['c']], registrarAbono: ['registrar_abono', ['a']],
   registrarCompra: ['registrar_compra', ['c']], registrarAjuste: ['registrar_ajuste', ['a']], registrarConteo: ['registrar_conteo', ['c']],
   registrarGasto: ['registrar_gasto', ['g']], datosCaja: ['datos_caja', ['p_fecha']], registrarCaja: ['registrar_caja', ['c']], listarCierres: ['listar_cierres', ['p_desde', 'p_hasta']],
@@ -829,6 +829,12 @@ function formCaja() {
   abrirPanel(h);
   cargarCaja();
 }
+/* Domicilios que entraron a Nequi en el turno: no son venta, son del domiciliario. */
+function domiciliosNequi(t) {
+  var m = t && /^(\d\d)\/(\d\d) (\d\d):(\d\d)$/.exec(t.inicio || ''); if (!m || !PW) return 0;
+  var a = new Date(new Date().getFullYear(), m[2] - 1, +m[1], +m[3], +m[4]);
+  return PW.reduce(function (s, p) { return s + (p.pago !== 'Efectivo' && p.pagoEstado === 'Confirmado' && p.domicilio && p.estado !== 'Cancelado' && new Date(p.fecha) >= a ? p.domicilio : 0); }, 0);
+}
 function cargarCaja() {
   var dia = val('cjFecha') || D.hoy;
   run('datosCaja', [dia], function (m) {
@@ -844,7 +850,7 @@ function cargarCaja() {
     $('cjMov').innerHTML = '<div class="box">' +
       [['Ventas en efectivo', m.ventas, '+'], ['Abonos en efectivo', m.abonos, '+'], ['Gastos en efectivo', m.gastos, '−']]
         .map(function (r) { return '<div class="row"><span>' + r[0] + '</span><strong>' + r[2] + ' ' + pesos(r[1]) + '</strong></div>'; }).join('') + '</div>' +
-      cajaTransf(m.transferencias) +
+      cajaTransf(m.transferencias) + (domiciliosNequi(m.turno) ? '<div class="warn">A Nequi entraron además ' + pesos(domiciliosNequi(m.turno)) + ' de domicilios. No son de la venta. Si le pagaste al domiciliario con efectivo de la caja, ese efectivo te va a faltar: escríbelo en las notas.</div>' : '') +
       (m.registro ? '<div class="warn">Ya hay un cierre guardado para este día. Si guardas, se actualiza.</div>' : '');
     previaCaja();
   }, function (e) { $('cjMov').innerHTML = '<div class="err">No se pudo calcular: ' + esc(msgErr(e)) + '</div>'; });
@@ -3009,38 +3015,44 @@ function recibirPW(l) {
 }
 function listaPedidosWeb() {
   F = null;
-  abrirPanel(cabecera('Pedidos web', 'De clientes con cuenta en la página') + '<div id="pwLista"><div class="empty">Buscando pedidos…</div></div>');
+  abrirPanel(cabecera('Pedidos web', 'Acepta, revisa el pago y entrega desde aquí') + '<div id="pwLista"><div class="empty">Buscando pedidos…</div></div>');
   if (PW) pintarPW();
   run('pedidosWeb', [], recibirPW, function (e) { if ($('pwLista')) $('pwLista').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
 }
 function pintarPW() {
   var el = $('pwLista'); if (!el || !PW) return;
+  if (el.contains(document.activeElement) && document.activeElement.matches('input')) return;   // está escribiendo: se pinta en la siguiente
+  var ya = {}; el.querySelectorAll('input[data-pwin]').forEach(function (i) { ya[i.getAttribute('data-pwin')] = i.value; });
   var col = { Enviado: 'p-amb', Preparando: 'p-amb', 'En ruta': 'p-amb', Entregado: 'p-grn', Cancelado: 'p-red' };
   el.innerHTML = PW.length ? PW.map(function (p) {
-    return '<div class="box" style="margin-bottom:10px"><p style="display:flex;justify-content:space-between;gap:8px;margin:0"><b>' + esc(p.nombre) + '</b><span class="pill ' + col[p.estado] + '">' + (p.estado === 'Enviado' ? 'Nuevo' : esc(p.estado)) + '</span></p>' +
+    return '<div class="box" style="margin-bottom:10px"><p style="display:flex;justify-content:space-between;gap:8px;margin:0"><b>' + esc(p.nombre) + '</b><span class="pill ' + col[p.estado] + '">' + (p.estado === 'Enviado' ? 'Nuevo' + (p.minutos >= 5 && p.minutos < 600 ? ' · hace ' + p.minutos + ' min' : '') : esc(p.estado)) + '</span></p>' +
       '<p class="note" style="margin:4px 0">' + esc(p.id) + ' · ' + esc(p.hora) + ' · ' + esc(p.celular) + (p.recibo ? ' · recibo ' + esc(p.recibo) + ' (cobrado)' : p.ticket ? ' · ticket ' + esc(p.ticket) : '') + '</p>' +
       p.lineas.map(function (l) { return '<p style="display:flex;justify-content:space-between;gap:8px;margin:6px 0"><span>' + l.cant + ' × ' + esc(l.nombre) + '</span><b>' + pesos(l.cant * l.precio) + '</b></p>'; }).join('') +
-      '<p style="display:flex;justify-content:space-between;border-top:1px solid var(--l);padding-top:8px;margin:6px 0"><span>' + esc(p.pago) + '</span><b>' + pesos(p.total) + '</b></p>' +
-      '<p class="note">' + esc(p.entrega) + (p.direccion ? ' — ' + esc(p.direccion) : '') + (p.nota ? '<br>Nota: ' + esc(p.nota) : '') + (/^Pago enviado por/.test(p.nota || '') ? '<br><strong>Revisa ese pago en Nequi antes de entregar.</strong>' : '') + (p.motivo ? '<br>' + esc(p.motivo) : '') + '</p>' +
-      (p.estado === 'Enviado' ? '<button class="btn full" style="margin-top:8px" data-pwtk="' + esc(p.id) + '">Crear ticket</button>' : '') +
+      '<p style="display:flex;justify-content:space-between;border-top:1px solid var(--l);padding-top:8px;margin:6px 0"><span>Productos</span><b>' + pesos(p.total) + '</b></p>' +
+      (p.entrega === 'Domicilio' && p.estado !== 'Enviado' && p.estado !== 'Cancelado' ? '<p style="display:flex;justify-content:space-between;margin:6px 0"><span>Domicilio <span class="note">(para el domiciliario)</span></span><b>' + pesos(p.domicilio) + '</b></p><p style="display:flex;justify-content:space-between;margin:6px 0"><span><b>El cliente paga</b></span><b>' + pesos(p.total + p.domicilio) + '</b></p>' : '') +
+      '<p class="note"><b>' + esc(p.pago) + '</b>' + (p.pago === 'Efectivo' || p.estado === 'Enviado' || p.estado === 'Cancelado' ? '' : p.pagoEstado === 'Confirmado' ? ' · pago recibido' : p.pagoEstado === 'Reportado' ? ' · el cliente dice que ya pagó' : ' · aún no paga') + '</p>' +
+      '<p class="note">' + esc(p.entrega) + (p.direccion ? ' — ' + esc(p.direccion) : '') + (p.nota ? '<br>Nota: ' + esc(p.nota) : '') + (p.motivo ? '<br>' + esc(p.motivo) : '') + '</p>' +
+      (p.estado === 'Enviado' ? (p.entrega === 'Domicilio' ? '<label class="note" style="display:block;margin-top:8px">Valor del domicilio (0 si es gratis)<input class="in" inputmode="numeric" autocomplete="off" placeholder="$0" data-pwin="d' + esc(p.id) + '" value="' + esc(ya['d' + p.id] || '') + '" style="margin-top:4px"></label>' : '') +
+        '<button class="btn full" style="margin-top:8px" data-pwtk="' + esc(p.id) + '">Aceptar pedido</button>' : '') +
+      (p.pago !== 'Efectivo' && p.pagoEstado !== 'Confirmado' && (p.estado === 'Preparando' || p.estado === 'En ruta') ? (p.pagoEstado === 'Reportado' ? '<div class="warn" style="margin-top:8px">Busca en Nequi ' + pesos(p.total + p.domicilio) + ' de ' + esc(p.nombre) + '. No te guíes por pantallazos.</div>' : '') +
+        '<div class="duo" style="margin-top:8px"><button class="btn' + (p.pagoEstado === 'Reportado' ? '' : ' sec2') + '" data-pwpa="1" data-id="' + esc(p.id) + '">Pago recibido</button>' + (p.pagoEstado === 'Reportado' ? '<button class="btn sec2" data-pwpa="0" data-id="' + esc(p.id) + '">No ha llegado</button>' : '') + '</div>' : '') +
       (p.estado === 'Preparando' && p.entrega === 'Domicilio' ? '<button class="btn full" style="margin-top:8px" data-pwes="En ruta" data-id="' + esc(p.id) + '">Salió: marcar En ruta</button>' : '') +
       (p.estado === 'En ruta' || (p.estado === 'Preparando' && p.entrega !== 'Domicilio') ? '<button class="btn full" style="margin-top:8px" data-pwes="Entregado" data-id="' + esc(p.id) + '">Marcar Entregado</button>' : '') +
       (p.ticket && !p.recibo && (p.estado === 'En ruta' || p.estado === 'Entregado') ? '<div class="warn" style="margin-top:8px">Falta cobrar el ticket ' + esc(p.ticket) + '.</div>' : '') +
-      (p.estado !== 'Entregado' && p.estado !== 'Cancelado' ? '<div class="duo" style="margin-top:8px"><a class="btn sec2" target="_blank" rel="noopener" href="https://wa.me/57' + esc(p.celular) + '?text=' + encodeURIComponent('Hola ' + p.nombre.split(' ')[0] + ', te escribimos de Bebliccom por tu pedido ' + p.id + '.') + '">WhatsApp</a>' + (p.estado === 'Enviado' ? '<button class="btn sec2" data-pwno="' + esc(p.id) + '">Cancelar</button>' : '') + '</div>' : '') + '</div>';
+      (p.estado !== 'Entregado' && p.estado !== 'Cancelado' ? '<div class="duo" style="margin-top:8px"><a class="btn sec2" target="_blank" rel="noopener" href="https://wa.me/57' + esc(p.celular) + '?text=' + encodeURIComponent('Hola ' + p.nombre.split(' ')[0] + ', te escribimos de Bebliccom por tu pedido ' + p.id + '.') + '">WhatsApp</a>' + (p.estado === 'Enviado' ? '<button class="btn sec2" data-pwno="' + esc(p.id) + '">Rechazar</button>' : '') + '</div>' +
+        (p.estado === 'Enviado' ? '<div data-pwmo="' + esc(p.id) + '" hidden><label class="note" style="display:block;margin-top:8px">Motivo (lo verá el cliente)<input class="in" maxlength="150" data-pwin="m' + esc(p.id) + '" value="' + esc(ya['m' + p.id] || '') + '" placeholder="Ej: No llegamos a ese barrio" style="margin-top:4px"></label></div>' : '') : '') + '</div>';
   }).join('') : '<div class="empty">No hay pedidos web pendientes ni de los últimos 3 días.</div>';
 }
 function ticketDePW(id, btn) {
-  var p = (PW || []).filter(function (x) { return x.id === id; })[0], lin = {}, mal = ''; if (!p) return;
-  p.lineas.forEach(function (l) {
-    lin[l.codigo] = (lin[l.codigo] || 0) + l.cant;
-    if (l.envase) { var q = prodCod(l.codigo), e = q && prodCod(q.envase); if (!e) { mal = 'No encuentro el envase de ' + l.nombre + '.'; return; } lin[e.codigo] = (lin[e.codigo] || 0) + l.cant; }
-  });
-  if (mal) return toast(mal, true);
-  btn.disabled = true; btn.textContent = 'Creando…';
-  run('guardarTicket', [{ id: '', version: 0, nombre: ('Web · ' + p.nombre).slice(0, 40), cliente: p.cliente, pedidoWeb: p.id, lineas: Object.keys(lin).map(function (c) { return { codigo: c, cantidad: lin[c] }; }) }], function (r) {
-    D.tickets = r; pintarVender(); toast('Ticket creado para ' + p.nombre + '. Cuando salga, márcalo En ruta en Pedidos web.'); listaPedidosWeb();
-  }, function (e) { btn.disabled = false; btn.textContent = 'Crear ticket'; toast('No se creó: ' + msgErr(e), true); });
+  var p = (PW || []).filter(function (x) { return x.id === id; })[0]; if (!p) return;
+  var i = document.querySelector('[data-pwin="d' + id + '"]'), dom = null;
+  if (p.entrega === 'Domicilio') { if (!i.value.trim()) { toast('Escribe el valor del domicilio. Pon 0 si es gratis.', true); i.focus(); return; } dom = soloNum(i.value); }
+  btn.disabled = true; btn.textContent = 'Aceptando…';
+  run('aceptarPedidoWeb', [id, dom], function (r) {
+    D.tickets = r.tickets; pintarVender(); toast('Pedido de ' + p.nombre + ' aceptado. Quedó el ticket para cobrar.'); if (document.activeElement) document.activeElement.blur(); recibirPW(r.pedidos);
+  }, function (e) { btn.disabled = false; btn.textContent = 'Aceptar pedido'; toast('No se aceptó: ' + msgErr(e), true); });
 }
+document.addEventListener('input', function (e) { if (e.target.matches && e.target.matches('input[data-pwin^="d"]')) { var n = e.target.value.replace(/\D/g, ''); e.target.value = n === '' ? '' : pesos(Number(n)); } });
 function listaCuentasWeb() {
   F = null; abrirPanel(cabecera('Cuentas web', 'Clientes que ingresan a la página de pedidos') + '<div id="cwLista"><div class="empty">Buscando cuentas…</div></div>');
   run('cuentasWeb', [], recibirCW, function (e) { if ($('cwLista')) $('cwLista').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
@@ -3116,16 +3128,21 @@ function pintarCW(l) {
   }).join('') : '<div class="empty">Todavía no hay cuentas.</div>') + '<p class="note">Da una contraseña temporal solo si la persona escribe desde el celular que aparece en la cuenta.</p>';
 }
 document.addEventListener('click', function (e) {
-  var b = e.target.closest && e.target.closest('[data-cwap],[data-cwre],[data-pwes],[data-pwtk],[data-pwno],[data-cwun],[data-cwcl]'); if (!b) return;
+  var b = e.target.closest && e.target.closest('[data-cwap],[data-cwre],[data-pwes],[data-pwtk],[data-pwno],[data-pwpa],[data-cwun],[data-cwcl]'); if (!b) return;
   var id;
   if (id = b.getAttribute('data-pwtk')) return ticketDePW(id, b);
   if (b.hasAttribute('data-pwes')) {
     var es = b.getAttribute('data-pwes'); b.disabled = true;
     return run('estadoPedidoWeb', [b.getAttribute('data-id'), es], function (l) { toast(es === 'En ruta' ? 'Pedido en ruta.' : 'Pedido entregado.'); recibirPW(l); }, function (er) { b.disabled = false; toast(msgErr(er), true); });
   }
-  if (!b.getAttribute('data-seguro')) { b.setAttribute('data-seguro', '1'); b.textContent = b.hasAttribute('data-pwno') ? 'Sí, cancelar' : b.hasAttribute('data-cwun') || b.hasAttribute('data-cwap') ? 'Sí, ya vi la cédula' : b.hasAttribute('data-cwre') ? 'Sí, no aprobar' : 'Sí, crear y cerrar su sesión'; return; }
+  if (b.hasAttribute('data-pwpa')) {
+    var si = b.getAttribute('data-pwpa') === '1'; b.disabled = true;
+    return run('pagoPedidoWeb', [b.getAttribute('data-id'), si], function (l) { toast(si ? 'Pago marcado como recibido. Ya puedes cobrar el ticket.' : 'El cliente verá que no encontramos su pago.'); recibirPW(l); }, function (er) { b.disabled = false; toast(msgErr(er), true); });
+  }
+  if (b.hasAttribute('data-pwno')) document.querySelector('[data-pwmo="' + b.getAttribute('data-pwno') + '"]').hidden = false;
+  if (!b.getAttribute('data-seguro')) { b.setAttribute('data-seguro', '1'); b.textContent = b.hasAttribute('data-pwno') ? 'Sí, rechazar' : b.hasAttribute('data-cwun') || b.hasAttribute('data-cwap') ? 'Sí, ya vi la cédula' : b.hasAttribute('data-cwre') ? 'Sí, no aprobar' : 'Sí, crear y cerrar su sesión'; return; }
   b.disabled = true; var mal = function (er) { b.disabled = false; toast(msgErr(er), true); };
-  if (id = b.getAttribute('data-pwno')) run('cancelarPedidoWeb', [id], function (l) { toast('Pedido cancelado. Avísale al cliente.'); recibirPW(l); }, mal);
+  if (id = b.getAttribute('data-pwno')) run('cancelarPedidoWeb', [id, document.querySelector('[data-pwin="m' + id + '"]').value.trim()], function (l) { toast('Pedido rechazado. El cliente lo ve en la página.'); if (document.activeElement) document.activeElement.blur(); recibirPW(l); }, mal);
   else if (id = b.getAttribute('data-cwap')) { var cq = soloNum(document.querySelector('[data-cwcu="' + id + '"]').value); run('revisarCuenta', [id, true, cq, ''], function (l) { toast('Cuenta aprobada con cupo de ' + pesos(cq) + '.'); recibirCW(l); cargar(true); }, mal); }
   else if (id = b.getAttribute('data-cwre')) run('revisarCuenta', [id, false, 0, document.querySelector('[data-cwmo="' + id + '"]').value.trim()], function (l) { toast('Cupo no aprobado. El cliente verá el motivo.'); recibirCW(l); }, mal);
   else if (id = b.getAttribute('data-cwun')) {
@@ -3135,7 +3152,7 @@ document.addEventListener('click', function (e) {
   }
   else if (id = b.getAttribute('data-cwcl')) run('claveWeb', [id], function (r) { b.remove(); document.querySelector('[data-cwres="' + id + '"]').innerHTML = '<div class="warn" style="margin-top:8px">Contraseña temporal: <b style="font-size:18px;letter-spacing:1px">' + esc(r.clave) + '</b><br>Envíasela por WhatsApp. No se vuelve a mostrar y al entrar debe cambiarla.</div>'; }, mal);
 });
-setInterval(function () { if (D && TOKEN && navigator.onLine && !document.hidden && !(F && F.guardando) && !document.querySelector('#pwLista [data-seguro],#pwLista [disabled]')) run('pedidosWeb', [], recibirPW, function () {}); }, 60000);
+setInterval(function () { if (D && TOKEN && navigator.onLine && !document.hidden && !(F && F.guardando) && !document.querySelector('#pwLista [data-seguro],#pwLista [disabled]')) run('pedidosWeb', [], recibirPW, function () {}); }, 20000);
 
 /* ================= Abonos reportados en la página ================= */
 var AW = null, AWVISTOS = null;
