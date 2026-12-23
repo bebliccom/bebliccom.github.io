@@ -2088,7 +2088,7 @@ function formProducto(cod) {
   var cw = D.categoriasWeb || ['Cervezas', 'Licores', 'Gaseosas y bebidas', 'Pasabocas'];
   var web = !!(p && p.nombreWeb && p.categoriaWeb);
   var h = cabecera(p ? 'Editar producto' : 'Producto nuevo', p ? esc(p.codigo) : 'El código se asigna solo según la categoría.', p ? p.nombre : '');
-  h += campo('pdNom', 'Nombre (como sale en el recibo)', entrada('pdNom', 'autocomplete="off" placeholder="Ej.: Pilsen lata 330 ml" value="' + esc(p ? p.nombre : '') + '"'));
+  h += campo('pdNom', 'Nombre (sale igual en el recibo y en la página)', entrada('pdNom', 'autocomplete="off" placeholder="Ej.: Pilsen lata 330 ml" value="' + esc(p ? p.nombre : '') + '"'));
   h += campo('pdCat', 'Categoría', '<select class="in" id="pdCat">' + opciones(cats, p ? p.categoria : '', p ? '' : 'Elige la categoría') + '</select>');
   h += '<div class="two">' + campo('pdPre', 'Precio de venta', dinero('pdPre', p ? p.precio : 0)) + campo('pdCos', 'Costo por unidad', dinero('pdCos', p ? p.costo : 0)) + '</div>';
   h += '<div id="pdSug" class="note" style="margin:-6px 2px 12px"></div>';
@@ -2101,10 +2101,9 @@ function formProducto(cod) {
   h += '<div class="sec">Página de pedidos</div>';
   h += '<label class="note" style="display:flex;gap:10px;align-items:center;margin:0 2px 10px"><input type="checkbox" id="pdWeb" style="width:22px;height:22px"' + (web ? ' checked' : '') + '> Mostrar en la página de pedidos</label>';
   h += '<div id="pdWebF" style="display:' + (web ? 'block' : 'none') + '">' +
-    campo('pdNW', 'Nombre en la página', entrada('pdNW', 'autocomplete="off" placeholder="Ej: Pilsen lata 473 ml" value="' + esc(p ? p.nombreWeb : '') + '"')) +
     campo('pdCW', 'Sección de la página', '<select class="in" id="pdCW">' + opciones(cw, p ? p.categoriaWeb : '', 'Elige la sección') + '</select>') +
     campo('pdNtW', 'Nota en la página (opcional)', entrada('pdNtW', 'autocomplete="off" placeholder="Ej: Original o manzana." value="' + esc(p ? p.notaWeb : '') + '"')) +
-    '<p class="note">La página muestra el precio de venta y dice "Agotado" sola cuando no hay existencias.</p>' +
+    '<p class="note">La página muestra este mismo nombre y el precio de venta, y dice "Agotado" sola cuando no hay existencias.</p>' +
     (p ? '<div class="fotoP"><div class="fotoV" id="pdFotoV">' + fotoHtml(p) + '</div><div class="fotoB">' +
       '<label class="btn sec2" for="pdFoto" id="pdFotoL">' + (p.imagen ? 'Cambiar foto' : 'Tomar o elegir foto') + '</label>' +
       '<input type="file" id="pdFoto" accept="image/*" style="display:none">' +
@@ -2903,12 +2902,12 @@ function guardarProducto(btn) {
   else if (!F.codigo && !val('pdCat')) err = 'Elige la categoría.';
   else if (!soloNum(val('pdPre'))) err = 'Escribe el precio de venta.';
   else if (ret && !val('pdEnv')) err = 'Elige el envase o quita "Es retornable".';
-  else if (web && (!val('pdNW').trim() || !val('pdCW'))) err = 'Para la página escribe el nombre y elige la sección.';
+  else if (web && !val('pdCW')) err = 'Para la página elige la sección.';
   else if (!(Number(val('pdFac')) >= 1)) err = 'Las unidades que trae deben ser 1 o más.';
   if (err) { $('fErr').innerHTML = '<div class="err">' + err + '</div>'; return; }
   var d = { codigo: F.codigo, nombre: nom, categoria: val('pdCat'), precio: soloNum(val('pdPre')), costo: soloNum(val('pdCos')),
     unidadCompra: val('pdUC'), factor: Number(val('pdFac')), stockMin: soloNum(val('pdMin')), retornable: ret, envase: ret ? val('pdEnv') : '',
-    nombreWeb: web ? val('pdNW').trim() : '', categoriaWeb: web ? val('pdCW') : '', notaWeb: web ? val('pdNtW').trim() : '' };
+    nombreWeb: web ? nom : '', categoriaWeb: web ? val('pdCW') : '', notaWeb: web ? val('pdNtW').trim() : '' };
   if ($('pdEst')) d.estado = val('pdEst');
   if (PILA && F.desde && PILA.barras) d.barras = PILA.barras;
   enviar('guardarProducto', d, btn, function (r) { var q = D.productos.filter(function (x) { return x.codigo === (F.codigo || r.codigo); })[0]; if (PILA && F.desde) volverDeProducto(q); else if (q) abrirProducto(q.nombre); else cerrarSheet(true); });
@@ -2918,7 +2917,7 @@ document.addEventListener('click', function (e) {
   if ((b = t.closest('[data-editprod]'))) { formProducto(b.getAttribute('data-editprod')); return; }
   if (t.id === 'pdUsar') { var c = soloNum(val('pdCos')); $('pdPre').value = pesos(Math.ceil(c / 0.75 / 100) * 100); sugerencia(); return; }
   if (t.id === 'pdRet') { $('pdEnvF').style.display = t.checked ? 'block' : 'none'; return; }
-  if (t.id === 'pdWeb') { $('pdWebF').style.display = t.checked ? 'block' : 'none'; if (t.checked && !val('pdNW').trim()) { $('pdNW').value = val('pdNom').trim(); } return; }
+  if (t.id === 'pdWeb') { $('pdWebF').style.display = t.checked ? 'block' : 'none'; return; }
 });
 document.addEventListener('input', function (e) { if (e.target.id === 'pdCos' || e.target.id === 'pdPre') setTimeout(sugerencia, 0); });
 
