@@ -48,6 +48,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior
 .qty{flex:none;display:flex;align-items:center;gap:6px}
 .qty button{width:44px;height:44px;border-radius:999px;border:1.5px solid #CFC5AE;background:#fff;font-size:22px;font-weight:700;cursor:pointer;line-height:1}
 .qty button:disabled{opacity:.35;cursor:default}.icos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.icos button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border:2px solid #ECE4D2;border-radius:14px;background:#fff;font-weight:600;font-size:14px;cursor:pointer}.icos button[aria-pressed="true"]{border-color:#D4AF37;background:#FBF6E6}.icos img{border-radius:20px;border:1px solid #ECE4D2}
+.quita{flex:none;width:40px;height:40px;margin-left:4px;border:0;border-radius:999px;background:transparent;color:#9B2C2C;font-size:26px;line-height:1;cursor:pointer}.quita:hover,.quita:focus-visible{background:#F3E1DE}@media(max-width:420px){.li .qty{gap:4px}.li .qty input{width:42px}}
 .tope{margin:6px 0 0!important;font-size:12.5px!important;color:#8A5A00!important;font-weight:600}
 .qty .add{width:auto;padding:0 18px;font-size:15px;background:#D4AF37;border-color:#D4AF37}
 .qty input{width:50px;height:44px;text-align:center;font-weight:700;font-size:16px;border:1.5px solid #CFC5AE;border-radius:12px;background:#fff;padding:0}.li .qty input{height:38px;width:48px}.qty input:focus{outline:2px solid #D4AF37;border-color:#D4AF37}
@@ -181,6 +182,7 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 <div class="ph"><h2 id="pt">Tu pedido</h2><button class="btn ghost" id="cerrar" style="min-height:40px">Seguir comprando</button></div>
 <p class="small" id="avTope2" role="status" style="background:#F3E3B0;color:#4A3A0C;border-radius:12px;padding:10px 12px;font-weight:600" hidden></p>
 <div id="items"></div>
+<p class="small" id="quit" role="status" style="margin:0" hidden></p>
 <button type="button" class="lnkb" id="vaciar" style="padding:0;color:#9B2C2C">Vaciar pedido</button>
 <div class="tot"><span>Subtotal</span><span id="sub">$0</span></div>
 <p class="small" id="avCerr" style="background:#F3E3B0;color:#4A3A0C;border-radius:12px;padding:10px 12px;font-weight:600" hidden></p>
@@ -313,10 +315,16 @@ function lineas(){return Object.keys(cart).map(function(k){return {k:k,n:cart[k]
 function resumen(){var l=lineas(),u=0,t=0;l.forEach(function(x){u+=x.n;t+=x.n*x.precio});
  $('barTxt').innerHTML=u?'<span>'+u+(u==1?' producto':' productos')+'</span><b>'+fmt(t)+'</b>':'<span>Agrega productos para armar tu pedido</span>';
  $('bar').hidden=!u;$('sub').textContent=fmt(t);mensaje()}
-function items(){var l=lineas();$('items').innerHTML=l.length?l.map(function(x){return '<div class="li"><span style="flex:1">'+esc(x.nombre)+'<br><span class="small">'+fmt(x.n*x.precio)+'</span>'+avisoTope(x.k)+'</span>'+qtyHtml(x.k,x.n,x.nombre)+'</div>'}).join(''):'<p class="small">Tu pedido está vacío.</p>';resumen()}
+function items(){var l=lineas();$('items').innerHTML=l.length?l.map(function(x){return '<div class="li"><span style="flex:1">'+esc(x.nombre)+'<br><span class="small">'+fmt(x.n*x.precio)+'</span>'+avisoTope(x.k)+'</span>'+qtyHtml(x.k,x.n,x.nombre)+'<button type="button" class="quita" data-quita="'+esc(x.k)+'" aria-label="Quitar '+esc(x.nombre)+' del pedido" title="Quitar">×</button></div>'}).join(''):'<p class="small">Tu pedido está vacío.</p>';resumen()}
+// Quitar un producto con la X (se puede deshacer)
+var QUIT=null;
+document.addEventListener('click',function(e){var b=e.target.closest('[data-quita],#deshacer');if(!b)return;
+ if(b.id==='deshacer'){if(QUIT&&porOpc[QUIT.k]&&!porOpc[QUIT.k].agotado){cart[QUIT.k]=QUIT.v;guardar();ajustar()}QUIT=null;$('quit').hidden=true;pintar();items();return}
+ var k=b.getAttribute('data-quita');if(!cart[k])return;QUIT={k:k,v:cart[k]};delete cart[k];guardar();pintar();items();
+ $('quit').innerHTML='Quitaste '+esc(QUIT.v.nombre)+'. <button type="button" class="lnkb" id="deshacer" style="padding:0">Deshacer</button>';$('quit').hidden=false});
 // Hoja del pedido
 var sh=$('sheet');
-$('ver').onclick=function(){$('vaciar').textContent='Vaciar pedido';delete $('vaciar').dataset.s;items();traer();sh.classList.add('on')};
+$('ver').onclick=function(){$('vaciar').textContent='Vaciar pedido';delete $('vaciar').dataset.s;QUIT=null;$('quit').hidden=true;items();traer();sh.classList.add('on')};
 $('cerrar').onclick=function(){sh.classList.remove('on')};
 sh.addEventListener('click',function(e){if(e.target===sh)sh.classList.remove('on')});
 var tipo='Domicilio',sb=document.querySelectorAll('.seg button[data-t]');
@@ -470,7 +478,7 @@ function traer(){if(PEND)return;TRAE=Date.now();fetch(URL_CATALOGO,{method:'POST
   ULT=x;TOP=d.top||[];try{localStorage.setItem('bebliccomCat',JSON.stringify(d))}catch(e){}cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261223m';
+var VER='pedidos-20261223n';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
