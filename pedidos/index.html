@@ -34,7 +34,7 @@ a{color:#8A6D1D}
 .chips button[aria-pressed="true"]{background:#2B2B2B;color:#F7F1E3;border-color:#2B2B2B}
 main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:12px 14px 96px}
 .upd{font-size:12px;color:#6B6355;margin:0 0 10px}
-.grid{display:grid;grid-template-columns:1fr;gap:10px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 @media(min-width:640px){.grid{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:960px){.grid{grid-template-columns:repeat(3,1fr)}main,.filters{padding-left:24px;padding-right:24px}.search{margin-left:24px;margin-right:24px}.chips{padding-left:24px}}
 .card{background:#fff;border:1px solid #ECE4D2;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px}
@@ -50,7 +50,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior
 .qty button:disabled{opacity:.35;cursor:default}.icos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.icos button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border:2px solid #ECE4D2;border-radius:14px;background:#fff;font-weight:600;font-size:14px;cursor:pointer}.icos button[aria-pressed="true"]{border-color:#D4AF37;background:#FBF6E6}.icos img{border-radius:20px;border:1px solid #ECE4D2}
 .tope{margin:6px 0 0!important;font-size:12.5px!important;color:#8A5A00!important;font-weight:600}
 .qty .add{width:auto;padding:0 18px;font-size:15px;background:#D4AF37;border-color:#D4AF37}
-.qty b{min-width:22px;text-align:center}
+.qty input{width:50px;height:44px;text-align:center;font-weight:700;font-size:16px;border:1.5px solid #CFC5AE;border-radius:12px;background:#fff;padding:0}.li .qty input{height:38px;width:48px}.qty input:focus{outline:2px solid #D4AF37;border-color:#D4AF37}
 .sec{font-size:12px;font-weight:700;letter-spacing:2px;color:#8A6D1D;margin:18px 2px 8px}
 .sec:first-of-type{margin-top:4px}
 .legal{font-size:11.5px;color:#6B6355;margin:14px 2px 0;line-height:1.45}
@@ -91,7 +91,7 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 .card.multi{flex-direction:column;align-items:stretch;gap:8px}.opc{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #ECE4D2;padding-top:8px}.opc .etq{font-size:13px;color:#5A5A5A;font-weight:600}.opc .price{margin-top:0}
 @media(max-width:420px){.brand{font-size:18px;gap:6px}.brand svg{width:32px;height:24px}.views button{padding:0 10px;font-size:13px}.top{padding:10px}}
 .hor{flex:none;padding:8px 14px;font-size:13px;font-weight:600;background:#F3E3B0;color:#4A3A0C;text-align:center}.hor.si{background:#DCEBDD;color:#23512C}
-@media(max-width:350px){.brand{font-size:16px}.brand svg{width:26px;height:20px}.views button{padding:0 8px;font-size:12.5px}.top{padding:8px;gap:6px}.qty .add{padding:0 12px}.card{padding:12px 10px;gap:10px}.mini{width:52px;height:52px}.ph .btn{padding:0 12px;font-size:14px}}[hidden]{display:none!important}.fcta{display:flex;flex-direction:column;gap:12px}.lnkb{background:none;border:0;padding:8px 0;color:#8A6D1D;font-weight:600;text-decoration:underline;cursor:pointer;font-size:14px;text-align:left}
+@media(max-width:420px){.card .qty{gap:4px}.card .qty input{width:46px}}@media(max-width:350px){.card .qty button:not(.add){width:38px;height:38px}.card .qty input{width:42px;height:40px}.brand{font-size:16px}.brand svg{width:26px;height:20px}.views button{padding:0 8px;font-size:12.5px}.top{padding:8px;gap:6px}.qty .add{padding:0 12px}.card{padding:12px 10px;gap:10px}.mini{width:52px;height:52px}.ph .btn{padding:0 12px;font-size:14px}}[hidden]{display:none!important}.fcta{display:flex;flex-direction:column;gap:12px}.lnkb{background:none;border:0;padding:8px 0;color:#8A6D1D;font-weight:600;text-decoration:underline;cursor:pointer;font-size:14px;text-align:left}
 .pw{position:relative;display:block}.pw input{width:100%;padding-right:84px}.pw button{position:absolute;right:4px;top:4px;min-height:40px;border:0;background:transparent;font-weight:600;font-size:13px;color:#8A6D1D;padding:0 12px;cursor:pointer}
 .kp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.kp div{background:#F7F1E3;border-radius:12px;padding:12px}.kp span{display:block;font-size:12.5px;color:#5A5A5A}.kp b{font-family:Poppins,sans-serif;font-size:20px}.fil{border-top:1px solid #ECE4D2;padding:10px 0;font-size:14px;line-height:1.45}.fil .c{display:flex;justify-content:space-between;gap:10px}
 .ped{background:#fff;border:1px solid #ECE4D2;border-radius:14px;padding:14px;margin-bottom:10px}.ped .c{display:flex;justify-content:space-between;gap:10px;align-items:center}.ped b.t{font-family:Poppins,sans-serif;font-size:17px}
@@ -109,7 +109,7 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 <p class="legal" style="color:#B5AD9C">El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad.</p></div></div>
 
 <header class="top"><div class="brand"><svg width="38" height="28" aria-hidden="true" viewBox="7 0 136 106"><path transform="translate(-3.4 0)" d="M116.97 26.12 116.75 26.22 116.47 26.43 116.33 26.62 116.18 26.94 116.14 27.29 116.17 29.08 115.83 29.01 115.59 29.01 108.65 29.87 108.31 29.96 107.92 30.23 107.67 30.62 107.59 31.09 108.06 34.94 101.83 36.61 101.41 36.82 101.1 37.17 100.95 37.62 100.98 38.08 103.91 49 139.09 49 141.76 39.05 141.8 38.82 141.77 38.47 141.69 38.24 141.5 37.95 141.24 37.72 140.91 37.58 134.4 35.83 134.59 34.07 134.57 33.72 134.51 33.49 134.33 33.19 134.16 33.02 133.86 32.84 133.52 32.75 126.56 32.02 126.21 32.04 125.82 32.18 125.73 27 125.64 26.66 125.52 26.46 125.28 26.2 125.08 26.07 124.75 25.96 124.52 25.94 117.32 26.07zM106.35 48.86 103.61 38.62 107.86 37.48 108.81 41.02 109.66 47.97zM127.5 34.53 132.08 35.01 130.66 48.54 126.1 48.06zM110.13 32.1 114.7 31.54 116.46 45.93 116.5 48.04 112.15 48.58zM123.36 28.36 123.7 48.26 118.91 48.34 118.56 28.44zM139.13 39.59 136.65 48.86 133.13 47.92 133.64 43.07 134.88 38.45z" fill="#F7F1E3" fill-rule="evenodd"/><path transform="translate(3.4 0)" d="M36.98 28.86 36.96 28.64 36.91 28.42 36.74 28.12 36.59 27.96 36.41 27.83 36.09 27.7 30.73 26.44 30.39 26.44 30.07 26.55 29.79 26.74 29.58 27 29.45 27.31 24.33 49 28.82 49 26.81 48.52 31.43 28.96 34.44 29.68 29.88 49 32.24 49 36.95 29.09z" fill="#F7F1E3" fill-rule="evenodd"/><path d="M16.75 59.5 h30.3 l-2.3 31 h-25.7 z M102.94999999999999 59.5 h30.3 l-2.3 31 h-25.7 z" fill="#D4AF37" shape-rendering="crispEdges"/><path d="M68.5 10 v12 c0 6 -11 10 -11 22 v52 a6 6 0 0 0 6 6 h23 a6 6 0 0 0 6 -6 v-52 c0 -12 -11 -16 -11 -22 v-12 z" fill="#D4AF37"/><path d="M57.5 59.5 h35 v31 h-35 z" fill="#2B2B2B" shape-rendering="crispEdges"/><path d="M65 4.2 h20 v9 h-20 z" fill="#2B2B2B" shape-rendering="crispEdges"/><g fill="none" stroke="#F7F1E3" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15.9 48 h32 l-4 54 h-24 z"/><path d="M13.9 48 h36"/><path d="M64.5 3.7 h21 v9 h-4 v9.3 c0 6 11 10 11 22 v52 a6 6 0 0 1 -6 6 h-23 a6 6 0 0 1 -6 -6 v-52 c0 -12 11 -16 11 -22 v-9.3 h-4 z"/><path d="M102.1 48 h32 l-4 54 h-24 z"/><path d="M100.1 48 h36"/></g><path d="M38.08 78.33Q38.08 80.75 36.41 82.13Q34.74 83.5 31.72 83.5H22.32V64.5H31.43Q34.34 64.5 35.99 65.79Q37.65 67.09 37.65 69.43Q37.65 71.1 36.78 72.22Q35.9 73.34 34.44 73.74Q36.12 74.12 37.1 75.4Q38.08 76.68 38.08 78.33ZM27.6 72.05H30.27Q32.26 72.05 32.26 70.4Q32.26 68.7 30.27 68.7H27.6ZM32.67 77.57Q32.67 76.71 32.14 76.25Q31.61 75.79 30.64 75.79H27.6V79.24H30.67Q32.67 79.24 32.67 77.57Z" transform="translate(1.7 1)" fill="#2B2B2B"/><path d="M75.09 70.96H80.99V75H69.81V56H75.09Z" transform="translate(-.4 9.5)" fill="#D4AF37"/><path d="M120.18 64.25Q123.77 64.25 126.21 66.17Q128.66 68.08 129.37 71.38H123.63Q123.11 70.29 122.2 69.72Q121.29 69.15 120.1 69.15Q118.25 69.15 117.14 70.46Q116.04 71.78 116.04 73.99Q116.04 76.22 117.14 77.54Q118.25 78.85 120.1 78.85Q121.29 78.85 122.2 78.28Q123.11 77.71 123.63 76.62H129.37Q128.66 79.92 126.21 81.83Q123.77 83.75 120.18 83.75Q117.35 83.75 115.17 82.51Q113 81.28 111.81 79.06Q110.63 76.84 110.63 73.99Q110.63 71.16 111.81 68.94Q113 66.72 115.17 65.49Q117.35 64.25 120.18 64.25Z" transform="translate(-1.9 1)" fill="#2B2B2B"/></svg>bebliccom</div>
-<div class="views" role="group" aria-label="Secciones"><button data-v="cat" aria-pressed="true">Pedir</button><button data-v="cta" aria-pressed="false">Cuenta</button><button data-v="info" aria-pressed="false">Info</button></div></header>
+<div class="views" role="group" aria-label="Secciones"><button data-v="cat" aria-pressed="true">Catálogo</button><button data-v="cta" aria-pressed="false">Cuenta</button><button data-v="info" aria-pressed="false">Info</button></div></header>
 
 <div class="hor" id="hor" role="status" hidden></div>
 <div class="filters" id="filters">
@@ -156,7 +156,7 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 <p class="err" id="pErr" role="alert"></p><div id="peds"></div></div>
 </section>
 <section id="vinfo" class="infov">
-<div class="box"><h3>Cómo pedir</h3><div class="steps"><div><span class="n">1</span><p>Toca <b>Agregar</b> en los productos que quieras.</p></div><div><span class="n">2</span><p>Toca <b>Ver pedido</b>, escribe tu nombre y dirección.</p></div><div><span class="n">3</span><p>Envía el pedido por WhatsApp. Te confirmamos el total con el domicilio.</p></div></div>
+<div class="box"><h3>Cómo pedir</h3><div class="steps"><div><span class="n">1</span><p>Toca <b>Agregar</b> en los productos que quieras. Para llevar varias unidades, toca el número y escríbelo.</p></div><div><span class="n">2</span><p>Toca <b>Ver pedido</b>, escribe tu nombre y dirección.</p></div><div><span class="n">3</span><p>Envía el pedido por WhatsApp. Te confirmamos el total con el domicilio.</p></div></div>
 <p class="small" style="margin-top:10px">Pagas en efectivo, Nequi, Daviplata o transferencia. También puedes recoger en el local.</p></div>
 <div class="box" id="inst"><h3>Instala Bebliccom en tu celular</h3><p class="small">Queda como una app más, sin ocupar casi espacio. Elige el ícono que prefieras:</p>
 <div class="icos" role="group" aria-label="Color del ícono"><button type="button" data-ico="oscuro" aria-pressed="true"><img src="../logo-192.png" width="84" height="84" alt="" loading="lazy">Fondo oscuro</button><button type="button" data-ico="claro" aria-pressed="false"><img src="../logo-claro-192.png" width="84" height="84" alt="" loading="lazy">Fondo claro</button></div>
@@ -254,7 +254,7 @@ vb.forEach(function(b){b.onclick=function(){var v=b.getAttribute('data-v');vb.fo
 var cb=document.querySelectorAll('.chips button');
 cb.forEach(function(b){b.onclick=function(){filtro=b.getAttribute('data-f');verAg=false;cb.forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});pintar();$('main').scrollTop=0}});
 $('q').oninput=function(){busca=this.value.trim();pintar()};
-function qtyHtml(k,n,nombre){return n?'<div class="qty"><button data-k="'+esc(k)+'" data-d="-1" aria-label="Quitar uno de '+esc(nombre)+'">−</button><b>'+n+'</b><button data-k="'+esc(k)+'" data-d="1" aria-label="Agregar uno más de '+esc(nombre)+'"'+(cabe(k)>0?'':' disabled')+'>+</button></div>'
+function qtyHtml(k,n,nombre){return n?'<div class="qty"><button data-k="'+esc(k)+'" data-d="-1" aria-label="Quitar uno de '+esc(nombre)+'">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" enterkeyhint="done" autocomplete="off" data-n="'+esc(k)+'" value="'+n+'" aria-label="Unidades de '+esc(nombre)+'"><button data-k="'+esc(k)+'" data-d="1" aria-label="Agregar uno más de '+esc(nombre)+'"'+(cabe(k)>0?'':' disabled')+'>+</button></div>'
  :'<div class="qty"><button class="add" data-k="'+esc(k)+'" data-d="1"'+(cabe(k)>0?'':' disabled')+'>Agregar</button></div>'}
 // Existencias: "max" llega del catálogo (unidades libres; con y sin envase comparten las mismas unidades)
 function cabe(k){var o=porOpc[k];if(!o)return 0;var q=k.split('|'),n=0;Object.keys(cart).forEach(function(c){if(c.split('|')[0]===q[0])n+=cart[c].n});
@@ -299,6 +299,13 @@ document.addEventListener('click',function(e){var i=e.target.id;
 function cambiar(k,d){var o=porOpc[k];if(!o||o.agotado||(d>0&&cabe(k)<1))return;$('avTope').hidden=$('avTope2').hidden=true;if(d>0)contar('carrito',1);
  var n=((cart[k]||{}).n||0)+d;if(n>0)cart[k]={n:n,nombre:o.nombre,precio:o.precio};else delete cart[k];guardar();pintar();items()}
 document.addEventListener('click',function(e){var b=e.target.closest('button[data-k]');if(b)cambiar(b.getAttribute('data-k'),+b.getAttribute('data-d'))});
+// Escribir las unidades: el total cambia al instante; la lista se repinta al salir del campo (para no perder el toque en otro botón)
+document.addEventListener('focusin',function(e){if(e.target.matches('input[data-n]'))setTimeout(function(){try{e.target.select()}catch(x){}},0)});
+document.addEventListener('input',function(e){var i=e.target;if(!i.matches('input[data-n]'))return;var k=i.getAttribute('data-n'),t=i.value.replace(/\D/g,''),n=Number(t);i.value=t;if(!cart[k]||!n)return;
+ var m=cart[k].n+cabe(k),pasa=n>m;if(pasa)n=m;cart[k].n=n;guardar();resumen();if(pasa){i.value=n;i.blur()}});
+document.addEventListener('change',function(e){var i=e.target;if(!i.matches('input[data-n]'))return;var k=i.getAttribute('data-n');if(cart[k]&&i.value!==''&&!Number(i.value)){delete cart[k];guardar()}
+ setTimeout(function(){var a=document.activeElement;if(a&&a.matches('input[data-n]')&&a!==i)return;pintar();items()},250)});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.matches('input[data-n]'))e.target.blur()});
 function lineas(){return Object.keys(cart).map(function(k){return {k:k,n:cart[k].n,nombre:cart[k].nombre,precio:cart[k].precio}})}
 function resumen(){var l=lineas(),u=0,t=0;l.forEach(function(x){u+=x.n;t+=x.n*x.precio});
  $('barTxt').innerHTML=u?'<span>'+u+(u==1?' producto':' productos')+'</span><b>'+fmt(t)+'</b>':'<span>Agrega productos para armar tu pedido</span>';
@@ -402,7 +409,7 @@ function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Cont
  .then(function(d){if(d&&d.productos){TOP=d.top||[];try{localStorage.setItem('bebliccomCat',JSON.stringify(d))}catch(e){}cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261223g';
+var VER='pedidos-20261223h';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
