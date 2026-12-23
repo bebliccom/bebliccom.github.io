@@ -334,13 +334,12 @@ function conCuanto(){return $('fPago').value==='Efectivo'?Number($('fCon').value
 function notaPed(){var c=conCuanto(),n=$('fNota').value.trim();return (c?'Paga con '+fmt(c)+'. ':'')+n}
 $('fCon').addEventListener('input',function(){var v=conCuanto();this.value=v?fmt(v):''});
 ['fNom','fDir','fCon','fNota'].forEach(function(id){$(id).addEventListener('input',mensaje);$(id).addEventListener('change',mensaje)});
-function mensaje(){$('enviar').textContent=porLlave($('fPago').value)?'Continuar al pago':'Enviar pedido por WhatsApp';$('enviar').setAttribute('target',porLlave($('fPago').value)?'_self':'_blank');var l=lineas(),t=0,m=['Hola Bebliccom, quiero hacer este pedido:',''];
- l.forEach(function(x){t+=x.n*x.precio;m.push('• '+x.n+' × '+x.nombre+' — '+fmt(x.n*x.precio))});
- var cod=l.map(function(x){var q=x.k.split('|');return q[0]+'*'+x.n+(q[1]==='s'?'E':'')}).join(' ');
- m.push('','Subtotal: '+fmt(t),'Nombre: '+$('fNom').value.trim(),'Entrega: '+tipo+(tipo==='Domicilio'?' — '+$('fDir').value.trim():''),'Pago: '+$('fPago').value);
+function mensaje(){$('enviar').textContent=porLlave($('fPago').value)?'Continuar al pago':'Enviar pedido por WhatsApp';$('enviar').setAttribute('target',porLlave($('fPago').value)?'_self':'_blank');var l=lineas(),t=0,m=['Hola Bebliccom, este es mi pedido:',''];
+ l.forEach(function(x){t+=x.n*x.precio;m.push('• '+x.n+' × '+x.nombre.replace('(cliente trae envase)','(llevo el envase)').replace('(sin envase, se cobra envase)','(sin envase)')+' — '+fmt(x.n*x.precio))});
+ m.push('','Total: '+fmt(t)+(tipo==='Domicilio'?' + domicilio':''),'Nombre: '+$('fNom').value.trim(),'Entrega: '+tipo+(tipo==='Domicilio'?' — '+$('fDir').value.trim():''),'Pago: '+$('fPago').value);
  var nota=notaPed().trim();if(nota)m.push('Nota: '+nota);
- m.push('');if(CTA)m.push('Pedido web: '+PID);m.push('Código del pedido: '+cod);
- if(l.length)m.push('','Ver recibo: '+enlaceRecibo(l));
+ // La app lee los productos (y el pedido web, si hay cuenta) desde este enlace: no quitarlo
+ if(l.length)m.push('','Ver recibo: '+enlaceRecibo(l)+(CTA?'&p='+PID:''));
  $('enviar').href='https://wa.me/573116054569?text='+encodeURIComponent(m.join('\n'))}
 $('enviar').onclick=function(e){var err=$('err');
  if(!lineas().length){err.textContent='Agrega al menos un producto.';e.preventDefault();return}
@@ -362,9 +361,9 @@ function abrirPago(ped,u,t){var dom=ped.tipo==='Domicilio';PEND={ped:ped,u:u,t:t
  $('pgTot').textContent=fmt(t);$('pgDom').hidden=!dom;
  $('pgCerr').hidden=$('avCerr').hidden;$('pgCerr').textContent='Estamos cerrados. Si pagas ahora, preparamos tu pedido al abrir.';
  $('pgCaja').innerHTML=cajaPago('Paga '+fmt(t)+'.',t);
- $('pgSi').href=PEND.base.replace(encodeURIComponent('Pago: '+ped.pago),encodeURIComponent('Pago: '+ped.pago+' (dice que ya pagó '+fmt(t)+'; revisar en Nequi)'));$('pgNo').href=PEND.base.replace(encodeURIComponent('Pago: '+ped.pago),encodeURIComponent('Pago: '+ped.pago+' (aún no ha pagado)'));
+ $('pgSi').href=PEND.base.replace(encodeURIComponent('Pago: '+ped.pago),encodeURIComponent('Pago: '+ped.pago+'. Ya pagué, adjunto el comprobante.'));$('pgNo').href=PEND.base;
  $('pagar').classList.add('on');$('pagar').querySelector('.panel').scrollTop=0;$('pgVol').focus({preventScroll:true})}
-$('pgSi').onclick=function(){if(!PEND)return;var p=PEND;p.ped.nota=('Dice que ya pagó '+fmt(p.t)+'. '+p.ped.nota).trim();enviado(p.ped,p.u,p.t,$('pgSi').href,true)};
+$('pgSi').onclick=function(){if(!PEND)return;var p=PEND;p.ped.nota=('Pago enviado por '+p.ped.pago+': '+fmt(p.t)+'. '+p.ped.nota).trim();enviado(p.ped,p.u,p.t,$('pgSi').href,true)};
 $('pgNo').onclick=function(){if(!PEND)return;enviado(PEND.ped,PEND.u,PEND.t,$('pgNo').href,false)};
 $('pgVol').onclick=function(){PEND=null;$('pagar').classList.remove('on');traer()};
 $('pgVal').onclick=function(){var b=this;if(PEND&&navigator.clipboard)navigator.clipboard.writeText(String(PEND.t)).then(function(){b.textContent='Valor copiado';setTimeout(function(){b.textContent='Copiar valor'},2500)}).catch(function(){})};
@@ -373,7 +372,7 @@ $('otro').onclick=function(){$('ok').classList.remove('on');$('main').scrollTop=
 // Recibo del pedido: se dibuja en el celular. El enlace lleva solo productos, cantidades y precios (nunca nombre ni dirección).
 function enlaceRecibo(l){return 'https://bebliccom.github.io/pedidos/#r='+Math.floor(Date.now()/60000).toString(36)+(tipo==='Domicilio'?'d':'l')+','+
  l.map(function(x){var q=x.k.split('|');return q[0]+'.'+x.n+(q[1]||'')+'.'+x.precio}).join(',')}
-function leerRecibo(h){var m=/^#r=([0-9a-z]{4,8})([dl]),([A-Za-z0-9.,-]+)$/.exec(h||'');if(!m)return null;
+function leerRecibo(h){var m=/^#r=([0-9a-z]{4,8})([dl]),([A-Za-z0-9.,-]+)(?:&p=W-[A-Z0-9]{6})?$/.exec(h||'');if(!m)return null;
  var l=[];m[3].split(',').slice(0,80).forEach(function(t){var q=/^([A-Z]{2,4}-\d{1,5})\.(\d{1,3})([cs]?)\.(\d{1,7})$/.exec(t);if(q)l.push({k:q[1]+(q[3]?'|'+q[3]:''),cod:q[1],n:+q[2],precio:+q[4]})});
  return l.length?{lineas:l,fecha:new Date(parseInt(m[1],36)*60000),tipo:m[2]==='d'?'Domicilio':'Recojo en el local'}:null}
 function dibujarRecibo(o,logo){
@@ -439,7 +438,7 @@ function traer(){if(PEND)return;TRAE=Date.now();fetch(URL_CATALOGO,{method:'POST
   ULT=x;TOP=d.top||[];try{localStorage.setItem('bebliccomCat',JSON.stringify(d))}catch(e){}cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261223k';
+var VER='pedidos-20261223l';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}

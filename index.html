@@ -2933,14 +2933,17 @@ document.addEventListener('click', function (e) {
 document.addEventListener('input', function (e) { if (e.target.id === 'pdCos' || e.target.id === 'pdPre') setTimeout(sugerencia, 0); });
 
 /* ================= Pedido de WhatsApp → ticket ================= */
-// El mensaje de la página de pedidos trae "Código del pedido: LIC-010*2E BEB-003*1" (E = sin envase: se cobra el envase).
+// Los productos salen del enlace "Ver recibo" (…#r=fecha,LIC-010.2s.7900,…; s = sin envase: se cobra). Los mensajes viejos traen "Código del pedido: LIC-010*2E".
 function leerPedidoWA(txt) {
   var r = { lineas: {}, items: [], avisos: [], nombre: '', web: '', total: 0, totalMsg: 0, ok: false };
   var m = String(txt || '').match(/C[oó]digo del pedido:\s*([^\n\r]+)/i);
-  if (!m) { if (String(txt || '').trim()) r.avisos.push('No encuentro la línea "Código del pedido". Copia el mensaje completo que llegó de la página.'); return r; }
+  var en = String(txt || '').match(/#r=[0-9a-z]{4,8}[dl],([A-Za-z0-9.,-]+)(?:&p=(W-[A-Z0-9]{6}))?/);
+  if (!m && en) m = ['', en[1].split(',').map(function (t) { var q = /^([A-Z]{2,4}-\d+)\.(\d+)([cs]?)\.\d+$/.exec(t); return q ? q[1] + '*' + q[2] + (q[3] === 's' ? 'E' : '') : ''; }).join(' ')];
+  if (!m) { if (String(txt || '').trim()) r.avisos.push('No encuentro los productos. Copia el mensaje completo que llegó de la página, con el enlace "Ver recibo".'); return r; }
+  if (/Ya pagué/i.test(txt)) r.avisos.push('El cliente marcó que ya pagó. Revisa que la plata esté en Nequi antes de entregar.');
   var n = String(txt).match(/Nombre:\s*([^\n\r]*)/i); r.nombre = n ? n[1].trim() : '';
-  var st = String(txt).match(/Subtotal:\s*([^\n\r]*)/i); r.totalMsg = st ? soloNum(st[1]) : 0;
-  var w = String(txt).match(/Pedido web:\s*(W-[A-Z0-9]{6})/i); r.web = w ? w[1].toUpperCase() : '';
+  var st = String(txt).match(/(?:Subtotal|Total):\s*([^\n\r]*)/i); r.totalMsg = st ? soloNum(st[1]) : 0;
+  var w = String(txt).match(/Pedido web:\s*(W-[A-Z0-9]{6})/i); r.web = w ? w[1].toUpperCase() : en && en[2] || '';
   var tokens = m[1].match(/[A-Za-z]{3}-\d{2,}\*\d+E?/g) || [];
   tokens.forEach(function (t) {
     var q = t.match(/^([A-Za-z]{3}-\d+)\*(\d+)(E?)$/), cod = q[1].toUpperCase(), cant = Number(q[2]), env = q[3] === 'E', p = prodCod(cod);
@@ -2963,7 +2966,7 @@ function leerPedidoWA(txt) {
 function formPedidoWA() {
   F = { tipo: 'pedidowa', ped: null };
   var h = cabecera('Pegar pedido de WhatsApp', 'Copia el mensaje que llegó de la página de pedidos y pégalo aquí.');
-  h += campo('pwTxt', 'Mensaje del cliente', '<textarea class="in" id="pwTxt" rows="6" placeholder="Hola Bebliccom, quiero hacer este pedido:…" style="min-height:130px;font-size:14px"></textarea>');
+  h += campo('pwTxt', 'Mensaje del cliente', '<textarea class="in" id="pwTxt" rows="6" placeholder="Hola Bebliccom, este es mi pedido:…" style="min-height:130px;font-size:14px"></textarea>');
   h += '<div id="pwPrev"></div>';
   h += campo('pwNom', 'Nombre del ticket', entrada('pwNom', 'autocomplete="off" maxlength="40" placeholder="WhatsApp · Nombre"'));
   h += pie('Crear ticket');
@@ -2979,7 +2982,7 @@ function previaPedidoWA() {
 }
 function guardarPedidoWA(btn) {
   var r = F.ped || leerPedidoWA(val('pwTxt')), nom = val('pwNom').trim();
-  if (!r.ok) { $('fErr').innerHTML = '<div class="err">Pega el mensaje completo del pedido (debe traer la línea "Código del pedido").</div>'; return; }
+  if (!r.ok) { $('fErr').innerHTML = '<div class="err">Pega el mensaje completo del pedido (debe traer el enlace "Ver recibo").</div>'; return; }
   if (!nom) { $('fErr').innerHTML = '<div class="err">Ponle un nombre al ticket.</div>'; return; }
   if (!navigator.onLine) { $('fErr').innerHTML = '<div class="err">Sin internet. Los tickets necesitan conexión.</div>'; return; }
   var txt = btn.textContent; btn.disabled = true; btn.textContent = 'Guardando…'; F.guardando = true;
@@ -3018,7 +3021,7 @@ function pintarPW() {
       '<p class="note" style="margin:4px 0">' + esc(p.id) + ' · ' + esc(p.hora) + ' · ' + esc(p.celular) + (p.recibo ? ' · recibo ' + esc(p.recibo) + ' (cobrado)' : p.ticket ? ' · ticket ' + esc(p.ticket) : '') + '</p>' +
       p.lineas.map(function (l) { return '<p style="display:flex;justify-content:space-between;gap:8px;margin:6px 0"><span>' + l.cant + ' × ' + esc(l.nombre) + '</span><b>' + pesos(l.cant * l.precio) + '</b></p>'; }).join('') +
       '<p style="display:flex;justify-content:space-between;border-top:1px solid var(--l);padding-top:8px;margin:6px 0"><span>' + esc(p.pago) + '</span><b>' + pesos(p.total) + '</b></p>' +
-      '<p class="note">' + esc(p.entrega) + (p.direccion ? ' — ' + esc(p.direccion) : '') + (p.nota ? '<br>Nota: ' + esc(p.nota) : '') + (p.motivo ? '<br>' + esc(p.motivo) : '') + '</p>' +
+      '<p class="note">' + esc(p.entrega) + (p.direccion ? ' — ' + esc(p.direccion) : '') + (p.nota ? '<br>Nota: ' + esc(p.nota) : '') + (/^Pago enviado por/.test(p.nota || '') ? '<br><strong>Revisa ese pago en Nequi antes de entregar.</strong>' : '') + (p.motivo ? '<br>' + esc(p.motivo) : '') + '</p>' +
       (p.estado === 'Enviado' ? '<button class="btn full" style="margin-top:8px" data-pwtk="' + esc(p.id) + '">Crear ticket</button>' : '') +
       (p.estado === 'Preparando' && p.entrega === 'Domicilio' ? '<button class="btn full" style="margin-top:8px" data-pwes="En ruta" data-id="' + esc(p.id) + '">Salió: marcar En ruta</button>' : '') +
       (p.estado === 'En ruta' || (p.estado === 'Preparando' && p.entrega !== 'Domicilio') ? '<button class="btn full" style="margin-top:8px" data-pwes="Entregado" data-id="' + esc(p.id) + '">Marcar Entregado</button>' : '') +
