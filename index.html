@@ -258,6 +258,7 @@ main.conCarro{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
       <div class="two"><div class="fld"><label for="xlDesde">Desde</label><input class="in" id="xlDesde" type="date"></div><div class="fld"><label for="xlHasta">Hasta</label><input class="in" id="xlHasta" type="date"></div></div>
       <button class="btn full" id="xlOk" type="button">Descargar Excel</button><div id="xlErr"></div></div>
     <div class="turno" id="cpaCaja"></div>
+    <div class="turno" id="pgCaja"></div>
     <div class="sec">Hoy</div>
     <div class="kpis" id="kHoy"></div>
     <div class="box" id="medios"></div>
@@ -366,7 +367,7 @@ var RPC = {
   guardarProveedor: ['guardar_proveedor', ['p']], guardarCategoria: ['guardar_categoria', ['p_actual', 'p_nuevo']],
   listarCompras: ['listar_compras', ['p_desde', 'p_hasta']], listarRecibos: ['listar_recibos', ['p_desde', 'p_hasta', 'p_q']], historialTicket: ['historial_ticket', ['p_ref']], buscarCompras: ['buscar_compras', ['p_desde', 'p_hasta', 'p_q']], listarPedidos: ['listar_pedidos', ['p_desde', 'p_hasta', 'p_q']],
   guardarPedido: ['guardar_pedido', ['p']], estadoPedido: ['estado_pedido', ['p_id', 'p_estado']], recibirPedido: ['recibir_pedido', ['p_id', 'p_oc']], estadoNegocio: ['estado_negocio', []], exportarDatos: ['exportar_datos', ['p_desde', 'p_hasta']],
-  copiaEstado: ['copia_estado', []], copiaActivar: ['copia_activar', []], copiaAhora: ['copia_ahora', []]
+  copiaEstado: ['copia_estado', []], copiaActivar: ['copia_activar', []], copiaAhora: ['copia_ahora', []], conteoPagina: ['conteo_pagina', []]
 };
 /* Llama al servidor. Si la sesión venció, vuelve a pedir el PIN. Sin internet, el error dice "sin conexión". */
 function run(fn, args, ok, fail) {
@@ -2630,7 +2631,7 @@ document.addEventListener('input', function (e) { if (e.target.id === 'vnQ') { c
 /* ================= Estado del negocio ================= */
 var EN = { r: null, t: 0, cargando: false };
 function pintarEstado(forzar) {
-  pintarCopia();
+  pintarCopia(); pintarConteo();
   if (!$('xlDesde').value) { $('xlDesde').value = D.hoy.slice(0, 8) + '01'; $('xlHasta').value = D.hoy; $('xlHasta').max = D.hoy; }
   if (EN.r && !forzar && Date.now() - EN.t < 60000) return dibujarEstado();
   if (EN.cargando) return; EN.cargando = true;
@@ -2692,6 +2693,16 @@ function codigoCopia(clave) {
 '  l.forEach(function (x, i) { if (i >= 7 && x.getDateCreated().getTime() < limite) x.setTrashed(true); });   // siempre quedan al menos 7',
 '  pedir("copia_lista", { p_filas: o.filas, p_archivo: nombre });',
 '}'].join('\n');
+}
+function pintarConteo() {
+  if (!$('pgCaja') || !admin()) return;
+  if (!$('pgCaja').innerHTML) $('pgCaja').innerHTML = '<h3>Página de pedidos</h3><div class="note">Contando…</div>';
+  run('conteoPagina', [], function (c) {
+    $('pgCaja').innerHTML = '<h3>Página de pedidos</h3>' + (!c.desde ? '<div class="note">Todavía no hay visitas contadas.</div>' :
+      '<table style="width:100%;border-collapse:collapse;font-size:14.5px;margin-top:6px"><thead><tr>' + ['', 'Visitas', 'Agregaron', 'Pedidos'].map(function (t, i) { return '<th scope="col" style="text-align:' + (i ? 'right' : 'left') + ';padding:6px 2px;font-size:12.5px;color:var(--mut,#6B6355)">' + t + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      c.filas.map(function (f) { return '<tr style="border-top:1px solid #ECE4D2"><th scope="row" style="text-align:left;font-weight:500;padding:9px 2px">' + esc(f.t) + '</th>' + [f.visitas, f.carritos, f.pedidos].map(function (n) { return '<td style="text-align:right;padding:9px 2px"><strong>' + Number(n).toLocaleString('es-CO') + '</strong></td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>') +
+      '<div class="note" style="margin-top:6px">Un celular cuenta una vez por día. "Agregaron" son los que pusieron algo en el pedido y "Pedidos", los que lo pasaron a WhatsApp' + (c.desde ? '. Se cuenta desde el ' + esc(c.desde) : '') + '.</div>';
+  }, function (e) { $('pgCaja').innerHTML = '<h3>Página de pedidos</h3><div class="note">' + esc(msgErr(e)) + '</div>'; });
 }
 function pintarCopia() {
   if (!$('cpaCaja') || !admin()) return;
