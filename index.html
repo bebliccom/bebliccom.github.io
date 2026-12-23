@@ -506,6 +506,7 @@ function abrirCliente(k) {
   h += '</div>';
   if (!w && x.codigo) h += '<p class="note" style="margin:0 2px 12px">Sin teléfono. Toca <b>Editar datos</b> para agregarlo y poder enviarle recordatorios por WhatsApp.</p>';
   if (x.codigo) h += fidCliente(x.codigo);
+  if (cli.cumple) h += '<p class="note" style="margin:0 2px 10px">Cumpleaños: ' + (+cli.cumple.slice(3)) + ' de ' + MESN[cli.cumple.slice(0, 2) - 1] + '</p>';
   if (cli.correo) h += '<p class="note" style="margin:0 2px 10px">Correo: ' + esc(cli.correo) + (cli.origen === 'Web' ? ' · se registró en la página de pedidos' : '') + '</p>';
   h += '<div class="sec">Créditos abiertos (' + abiertos.length + ')</div>';
   h += abiertos.length ? '<div class="box">' + abiertos.map(function (c) { return filaCredito(c, k); }).join('') + '</div>' : '<p class="note">No tiene créditos abiertos.</p>';
@@ -698,6 +699,9 @@ function formCliente(cod) {
   h += campo('clTel', 'Teléfono (WhatsApp)', entrada('clTel', 'inputmode="tel" autocomplete="off" placeholder="300 123 4567" value="' + esc(c ? c.telefono : '') + '"'));
   h += campo('clDoc', 'Documento (para sumar sellos)', entrada('clDoc', 'inputmode="numeric" autocomplete="off" value="' + esc(c ? c.documento : '') + '"'));
   h += campo('clCor', 'Correo (opcional)', entrada('clCor', 'type="email" inputmode="email" autocomplete="off" value="' + esc(c ? (c.correo || '') : '') + '"'));
+  var cu = c && c.cumple || '';
+  h += '<div class="two">' + campo('clDia', 'Cumpleaños (opcional)', '<select class="in" id="clDia"><option value="">Día</option>' + Array.apply(null, Array(31)).map(function (_, i) { var v = ('0' + (i + 1)).slice(-2); return '<option value="' + v + '"' + (cu.slice(3) === v ? ' selected' : '') + '>' + (i + 1) + '</option>'; }).join('') + '</select>') +
+    campo('clMes', 'Mes', '<select class="in" id="clMes"><option value="">Mes</option>' + MESN.map(function (m, i) { var v = ('0' + (i + 1)).slice(-2); return '<option value="' + v + '"' + (cu.slice(0, 2) === v ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select>') + '</div>';
   if (admin()) h += '<div class="two">' + campo('clCupo', 'Cupo de crédito', dinero('clCupo', c ? c.cupo : 20000)) + campo('clPlazo', 'Plazo (días)', entrada('clPlazo', 'inputmode="numeric" value="' + (c ? c.plazo : 15) + '"')) + '</div>';
   else h += '<p class="note">' + (c ? 'El cupo y el plazo del crédito los define el administrador.' : 'Queda con cupo $0: el administrador recibe un aviso y define cuánto se le puede fiar.') + '</p>';
   h += campo('clNotas', 'Notas (opcional)', entrada('clNotas', 'autocomplete="off" value="' + esc(c ? c.notas : '') + '"'));
@@ -705,8 +709,10 @@ function formCliente(cod) {
   abrirPanel(h);
 }
 function guardarCliente(btn) {
-  enviar('guardarCliente', { codigo: F.codigo, nombre: val('clNom'), telefono: val('clTel'), documento: val('clDoc'), correo: val('clCor'), cupo: admin() ? soloNum(val('clCupo')) : '', plazo: admin() ? soloNum(val('clPlazo')) : '', notas: val('clNotas') }, btn,
-    function (d) { var k = F.codigo || d.codigo; if (grupo(k)) abrirCliente(k); else cerrarSheet(true); });
+  var dd = val('clDia'), mm = val('clMes');
+  if (!dd !== !mm || (dd && +dd > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mm - 1])) { $('fErr').innerHTML = '<div class="err">Elige un día y un mes de cumpleaños que existan, o deja los dos vacíos.</div>'; return; }
+  enviar('guardarCliente', { codigo: F.codigo, nombre: val('clNom'), telefono: val('clTel'), documento: val('clDoc'), correo: val('clCor'), cupo: admin() ? soloNum(val('clCupo')) : '', plazo: admin() ? soloNum(val('clPlazo')) : '', notas: val('clNotas'), cumple: dd ? mm + '-' + dd : '' }, btn,
+    function (d) { CUMDIA = ''; var k = F.codigo || d.codigo; if (grupo(k)) abrirCliente(k); else cerrarSheet(true); });
 }
 
 /* ---------- Compra ---------- */
@@ -3063,7 +3069,7 @@ function recibirCum(l) {
 }
 function listaCumples() {
   F = null;
-  abrirPanel(cabecera('Cumpleaños', 'Clientes que dieron la fecha en la página de pedidos') +
+  abrirPanel(cabecera('Cumpleaños', 'Clientes del local y de la página de pedidos') +
     campo('cumPro', 'Promoción para el mensaje (opcional)', '<textarea class="in" id="cumPro" rows="2" maxlength="200" placeholder="Ej: Hoy tienes 10 % en tu pedido.">' + esc(cumPromo()) + '</textarea>') + '<div id="cumLista"><div class="empty">Buscando cumpleaños…</div></div>');
   if (CUM) pintarCum();
   run('cumples', [], recibirCum, function (e) { if ($('cumLista')) $('cumLista').innerHTML = '<div class="err">' + esc(msgErr(e)) + '</div>'; });
@@ -3072,7 +3078,7 @@ function pintarCum() {
   var el = $('cumLista'); if (!el || !CUM) return; var pr = val('cumPro').trim();
   el.innerHTML = CUM.length ? CUM.map(function (c) {
     var hoy = c.faltan === 0, m = '¡Feliz cumpleaños, ' + c.nombre.split(' ')[0] + '! 🎉 De parte de Bebliccom te deseamos un gran día.' + (pr ? ' ' + pr : '');
-    return '<div class="row"><span><strong>' + esc(c.nombre) + '</strong><br><span class="note">' + c.dia + ' de ' + MESN[c.mes - 1] + ' · ' + (hoy ? '<b>hoy</b>' : c.faltan === 1 ? 'mañana' : 'en ' + c.faltan + ' días') + '</span></span>' + (hoy ? '<a class="mini" style="text-decoration:none;flex:0 0 auto" target="_blank" rel="noopener" href="https://wa.me/57' + esc(c.celular) + '?text=' + encodeURIComponent(m) + '">Felicitar</a>' : '') + '</div>';
+    return '<div class="row"><span><strong>' + esc(c.nombre) + '</strong><br><span class="note">' + c.dia + ' de ' + MESN[c.mes - 1] + ' · ' + (hoy ? '<b>hoy</b>' : c.faltan === 1 ? 'mañana' : 'en ' + c.faltan + ' días') + '</span></span>' + (hoy && !/^3\d{9}$/.test(c.celular) ? '<span class="note">Sin celular</span>' : hoy ? '<a class="mini" style="text-decoration:none;flex:0 0 auto" target="_blank" rel="noopener" href="https://wa.me/57' + esc(c.celular) + '?text=' + encodeURIComponent(m) + '">Felicitar</a>' : '') + '</div>';
   }).join('') + '<p class="note">El botón Felicitar aparece el día del cumpleaños. Abre WhatsApp con el mensaje escrito y tú decides si lo envías.</p>' : '<div class="empty">Ningún cliente ha dado su cumpleaños todavía.</div>';
 }
 document.addEventListener('input', function (e) { if (e.target.id === 'cumPro') { try { localStorage.setItem('bebliccomPromoCum', e.target.value); } catch (x) {} pintarCum(); } });
