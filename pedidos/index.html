@@ -48,6 +48,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior
 .qty{flex:none;display:flex;align-items:center;gap:6px}
 .qty button{width:44px;height:44px;border-radius:999px;border:1.5px solid #CFC5AE;background:#fff;font-size:22px;font-weight:700;cursor:pointer;line-height:1}
 .qty button:disabled{opacity:.35;cursor:default}.icos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.icos button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border:2px solid #ECE4D2;border-radius:14px;background:#fff;font-weight:600;font-size:14px;cursor:pointer}.icos button[aria-pressed="true"]{border-color:#D4AF37;background:#FBF6E6}.icos img{border-radius:20px;border:1px solid #ECE4D2}
+.cum{display:grid;grid-template-columns:1fr 1.6fr;gap:10px}.cum select{width:100%;min-height:48px;border:1px solid #CFC5AE;border-radius:12px;background:#fff;padding:0 12px;font:inherit;font-size:16px;color:inherit}
 .quita{flex:none;width:40px;height:40px;margin-left:4px;border:0;border-radius:999px;background:transparent;color:#9B2C2C;font-size:26px;line-height:1;cursor:pointer}.quita:hover,.quita:focus-visible{background:#F3E1DE}@media(max-width:420px){.li .qty{gap:4px}.li .qty input{width:42px}}
 .tope{margin:6px 0 0!important;font-size:12.5px!important;color:#8A5A00!important;font-weight:600}
 .qty .add{width:auto;padding:0 18px;font-size:15px;background:#D4AF37;border-color:#D4AF37}
@@ -133,12 +134,15 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 <label>Celular (WhatsApp)<input id="rTel" type="tel" inputmode="tel" autocomplete="tel" maxlength="16"></label>
 <label>Contraseña (mínimo 8 caracteres)<span class="pw"><input id="rCla" type="password" autocomplete="new-password" maxlength="72"><button type="button" data-ver="rCla">Mostrar</button></span></label>
 <label>Correo (opcional)<input id="rCor" type="email" inputmode="email" autocomplete="email" maxlength="80"></label>
+<div><div style="font-size:14px;font-weight:600;margin-bottom:6px">Cumpleaños (opcional)</div><div class="cum" data-cum="r"></div></div>
+<p class="small" style="margin:-6px 0 0">Para felicitarte y ofrecerte una promoción. Solo día y mes.</p>
 <label class="chk"><input id="rAcep" type="checkbox"><span>Soy mayor de 18 años y autorizo a Bebliccom a guardar y usar mis datos para mi cuenta, mis pedidos, mis créditos, la tarjeta de sellos y enviarme promociones, según su <a href="datos/" target="_blank" rel="noopener">política de tratamiento de datos</a> y la Ley 1581 de 2012.</span></label>
 <p class="err" id="rErr" role="alert"></p><button class="btn" id="rBtn" type="submit">Crear mi cuenta</button></form></div>
 <p class="small">Con tu cuenta ves tus pedidos y repites los de siempre. También puedes pedir sin cuenta.</p></div>
 <div id="ctaDentro" hidden>
 <div class="box"><h3 id="cNom"></h3><p class="small" id="cCel"></p><div id="cSel"></div><p class="small" id="cMsg" role="status" style="color:#2F6B3A;font-weight:600"></p>
-<div class="acc"><button type="button" id="cClave">Cambiar contraseña</button><button type="button" id="cSalir">Cerrar sesión</button></div>
+<div class="acc"><button type="button" id="cClave">Cambiar contraseña</button><button type="button" id="cCum">Agregar cumpleaños</button><button type="button" id="cSalir">Cerrar sesión</button></div>
+<form id="fCum" class="fcta" novalidate hidden style="margin-top:14px"><div><div style="font-size:14px;font-weight:600;margin-bottom:6px">Cumpleaños (opcional)</div><div class="cum" data-cum="c"></div></div><p class="err" id="uErr" role="alert"></p><button class="btn" id="uBtn" type="submit">Guardar cumpleaños</button></form>
 <form id="fCl" class="fcta" novalidate hidden style="margin-top:14px">
 <label id="lAct">Contraseña actual<span class="pw"><input id="kAct" type="password" autocomplete="current-password" maxlength="72"><button type="button" data-ver="kAct">Mostrar</button></span></label>
 <label>Contraseña nueva (mínimo 8 caracteres)<span class="pw"><input id="kNue" type="password" autocomplete="new-password" maxlength="72"><button type="button" data-ver="kNue">Mostrar</button></span></label>
@@ -479,7 +483,7 @@ function traer(){if(PEND)return;TRAE=Date.now();fetch(URL_CATALOGO,{method:'POST
   ULT=x;TOP=d.top||[];try{localStorage.setItem('bebliccomCat',JSON.stringify(d))}catch(e){}cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261223o';
+var VER='pedidos-20261223p';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
@@ -506,6 +510,16 @@ document.querySelectorAll('[data-ico]').forEach(function(b){b.onclick=function()
  location.replace(location.pathname+'?i='+b.getAttribute('data-ico')+'#instalar')}});
 $('instB').onclick=function(){if(!INSTALAR)return;INSTALAR.prompt();INSTALAR.userChoice.then(function(r){if(r&&r.outcome==='accepted')$('instT').textContent='Listo. Busca Bebliccom en tu celular.';INSTALAR=null;$('instB').hidden=true})};
 pintarInstalar();if(location.hash==='#instalar')setTimeout(function(){ver('info');$('inst').scrollIntoView({block:'start'})},0);
+// ===== Cumpleaños (solo día y mes) =====
+var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],DIAS=[31,29,31,30,31,30,31,31,30,31,30,31];
+function dos(n){return ('0'+n).slice(-2)}
+document.querySelectorAll('[data-cum]').forEach(function(d){var i=d.getAttribute('data-cum'),h='<select id="'+i+'Dia" aria-label="Día de cumpleaños"><option value="">Día</option>';for(var n=1;n<=31;n++)h+='<option value="'+dos(n)+'">'+n+'</option>';
+ d.innerHTML=h+'</select><select id="'+i+'Mes" aria-label="Mes de cumpleaños"><option value="">Mes</option>'+MESES.map(function(m,x){return '<option value="'+dos(x+1)+'">'+m+'</option>'}).join('')+'</select>'});
+// Devuelve 'MM-DD', '' si no lo dio, o null si está incompleto o no existe
+function leerCum(i){var d=$(i+'Dia').value,m=$(i+'Mes').value;return !d&&!m?'':!d||!m||+d>DIAS[m-1]?null:m+'-'+d}
+$('cCum').onclick=function(){var f=$('fCum'),c=CTA.cumple||'';f.hidden=!f.hidden;$('cMes').value=c.slice(0,2);$('cDia').value=c.slice(3);$('uErr').textContent=''};
+$('fCum').addEventListener('submit',function(e){e.preventDefault();var c=leerCum('c'),b=$('uBtn');$('uErr').textContent='';if(c===null)return $('uErr').textContent='Elige un día y un mes que existan.';
+ ocupado(b,true,'Guardando…');api('web_cumple',{p_token:TOK,p_cumple:c}).then(function(d){ocupado(b,false);$('fCum').hidden=true;entrar(d);$('cMsg').textContent=c?'Guardamos tu cumpleaños.':'Quitamos tu cumpleaños.'}).catch(function(x){ocupado(b,false);$('uErr').textContent=msgE(x)})});
 // ===== Cuenta del cliente =====
 function api(fn,b){return fetch(URL_CATALOGO.replace('catalogo_publico',fn),{method:'POST',headers:{'apikey':CLAVE,'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){
  if(!r.ok){var e=new Error(j&&j.message||'No se pudo completar.');e.servidor=true;throw e}return j})})}
@@ -530,15 +544,15 @@ var CLTEMP='';
 $('fIn').addEventListener('submit',function(e){e.preventDefault();var b=$('iBtn');$('iErr').textContent='';if(!$('iDoc').value.trim()||!$('iCla').value)return $('iErr').textContent='Escribe tu cédula y tu contraseña.';
  ocupado(b,true,'Ingresando…');api('web_ingresar',{p_documento:$('iDoc').value,p_clave:$('iCla').value}).then(function(d){ocupado(b,false);if(!d.ok)return $('iErr').textContent=d.msg;CLTEMP=d.temporal?$('iCla').value:'';$('iCla').value='';$('cMsg').textContent='';entrar(d);enviarPend()}).catch(function(x){ocupado(b,false);$('iErr').textContent=msgE(x)})});
 $('fRe').addEventListener('submit',function(e){e.preventDefault();var b=$('rBtn'),v=function(i){return $(i).value.trim()},er=function(t){$('rErr').textContent=t};er('');
- if(v('rNom').length<3)return er('Escribe tu nombre completo.');if(v('rDoc').replace(/[^0-9]/g,'').length<5)return er('Escribe tu número de cédula.');if(v('rTel').replace(/[^0-9]/g,'').length<10)return er('Escribe tu celular de 10 dígitos.');if($('rCla').value.length<8)return er('La contraseña debe tener al menos 8 caracteres.');if(!$('rAcep').checked)return er('Marca la autorización para crear tu cuenta.');
- ocupado(b,true,'Creando…');api('web_registrar',{c:{nombre:v('rNom'),celular:v('rTel'),clave:$('rCla').value,documento:v('rDoc'),correo:v('rCor'),direccion:$('fDir').value.trim(),acepta:true}}).then(function(d){ocupado(b,false);$('fRe').reset();entrar(d);$('cMsg').textContent=d.msg;$('main').scrollTop=0}).catch(function(x){ocupado(b,false);er(msgE(x))})});
+ if(v('rNom').length<3)return er('Escribe tu nombre completo.');if(v('rDoc').replace(/[^0-9]/g,'').length<5)return er('Escribe tu número de cédula.');if(v('rTel').replace(/[^0-9]/g,'').length<10)return er('Escribe tu celular de 10 dígitos.');if($('rCla').value.length<8)return er('La contraseña debe tener al menos 8 caracteres.');if(leerCum('r')===null)return er('Elige un día y un mes de cumpleaños que existan, o deja los dos vacíos.');if(!$('rAcep').checked)return er('Marca la autorización para crear tu cuenta.');
+ ocupado(b,true,'Creando…');api('web_registrar',{c:{nombre:v('rNom'),celular:v('rTel'),clave:$('rCla').value,documento:v('rDoc'),correo:v('rCor'),direccion:$('fDir').value.trim(),cumple:leerCum('r'),acepta:true}}).then(function(d){ocupado(b,false);$('fRe').reset();entrar(d);$('cMsg').textContent=d.msg;$('main').scrollTop=0}).catch(function(x){ocupado(b,false);er(msgE(x))})});
 $('cSalir').onclick=function(){var t=TOK;fuera();$('crForm').hidden=$('crHist').hidden=$('aWa').hidden=true;$('aOk').textContent='';$('fAb').reset();$('fNom').value=$('fDir').value=$('fCel').value='';try{localStorage.removeItem('bebliccomDatos')}catch(e){}mensaje();api('web_salir',{p_token:t}).catch(function(){})};
 $('cClave').onclick=function(){$('fCl').hidden=!$('fCl').hidden};
 $('fCl').addEventListener('submit',function(e){e.preventDefault();var b=$('kBtn');$('kErr').textContent='';if($('kNue').value.length<8)return $('kErr').textContent='La contraseña debe tener al menos 8 caracteres.';
  ocupado(b,true,'Guardando…');api('web_clave',{p_token:TOK,p_actual:CLTEMP||$('kAct').value,p_nueva:$('kNue').value}).then(function(d){ocupado(b,false);if(!d.ok)return $('kErr').textContent=d.msg;CLTEMP='';$('fCl').reset();$('fCl').hidden=true;$('cMsg').textContent=d.msg;refrescar()}).catch(function(x){ocupado(b,false);$('kErr').textContent=msgE(x)})});
 var EST={Enviado:['Enviado','Lo recibimos; en un momento lo confirmamos.',''],Preparando:['Confirmado','',''],'En ruta':['En ruta','Tu pedido va en camino a tu dirección.',''],Entregado:['Entregado','','e'],Cancelado:['Cancelado','','x']};
 function pintarCta(){$('ctaFuera').hidden=!!CTA;$('ctaDentro').hidden=!CTA;if(!CTA)return;
- $('cNom').textContent='Hola, '+CTA.nombre.split(' ')[0];$('cCel').textContent='Cédula: '+CTA.documento+' · Celular: '+CTA.celular;
+ $('cNom').textContent='Hola, '+CTA.nombre.split(' ')[0];$('cCel').textContent='Cédula: '+CTA.documento+' · Celular: '+CTA.celular+(CTA.cumple?' · Cumpleaños: '+(+CTA.cumple.slice(3))+' de '+MESES[CTA.cumple.slice(0,2)-1]:'');$('cCum').textContent=CTA.cumple?'Cambiar cumpleaños':'Agregar cumpleaños';
  var q=CTA.sellos,h='';if(q){for(var i=1;i<=q.meta;i++)h+='<i class="'+(i<=q.sellos?'on':i===q.meta?'p':'')+'">'+(i===q.meta?'★':'')+'</i>';h='<div class="sellos" aria-hidden="true">'+h+'</div><p class="small">'+(q.premios?'<b>¡Tienes un premio disponible!</b> ':'')+'Tarjeta de sellos: '+q.sellos+' de '+q.meta+'.</p>'}
  else h='<p class="small" style="margin-top:6px">'+'Para ver tus sellos y créditos, muestra tu cédula en el local y unimos tu cuenta.'+'</p>';
  $('cSel').innerHTML=h;if(CTA.temporal){$('fCl').hidden=false;$('cMsg').textContent='Entraste con una contraseña temporal. Crea la tuya.'}$('lAct').hidden=!!CLTEMP;$('cClave').hidden=!!CTA.temporal;
