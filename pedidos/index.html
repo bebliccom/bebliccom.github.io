@@ -249,11 +249,11 @@ cb.forEach(function(b){b.onclick=function(){filtro=b.getAttribute('data-f');verA
 $('q').oninput=function(){busca=this.value.trim();pintar()};
 function qtyHtml(k,n,nombre){return n?'<div class="qty"><button data-k="'+esc(k)+'" data-d="-1" aria-label="Quitar uno de '+esc(nombre)+'">−</button><b>'+n+'</b><button data-k="'+esc(k)+'" data-d="1" aria-label="Agregar uno más de '+esc(nombre)+'"'+(cabe(k)>0?'':' disabled')+'>+</button></div>'
  :'<div class="qty"><button class="add" data-k="'+esc(k)+'" data-d="1"'+(cabe(k)>0?'':' disabled')+'>Agregar</button></div>'}
-// Existencias: "max" llega del catálogo (máximo 60 por producto; con y sin envase comparten las mismas unidades)
+// Existencias: "max" llega del catálogo (unidades libres; con y sin envase comparten las mismas unidades)
 function cabe(k){var o=porOpc[k];if(!o)return 0;var q=k.split('|'),n=0;Object.keys(cart).forEach(function(c){if(c.split('|')[0]===q[0])n+=cart[c].n});
  var r=(o.max==null?1e6:o.max)-n;if(q[1]==='s'&&o.maxE!=null)r=Math.min(r,o.maxE-((cart[k]||{}).n||0));return r}
 function avisoTope(k){var o=porOpc[k];if(!cart[k]||!o||cabe(k)>0)return '';
- return '<p class="note tope">'+(o.max>=60?'Para pedir más de 60, escríbenos por WhatsApp.':k.split('|')[1]==='s'&&o.maxE!=null&&cart[k].n>=o.maxE?'No quedan más envases para vender.':o.max===1?'Es el último que queda.':'No quedan más: solo hay '+o.max+'.')+'</p>'}
+ return '<p class="note tope">'+(k.split('|')[1]==='s'&&o.maxE!=null&&cart[k].n>=o.maxE?'No quedan más envases para vender.':o.max===1?'Es el último que queda.':'No quedan más: solo hay '+o.max+'.')+'</p>'}
 // Baja lo que ya no alcanza y devuelve los nombres cambiados
 function ajustar(){var m=[];Object.keys(cart).forEach(function(k){var o=porOpc[k];if(!o)return;var s=-cabe(k);if(s>0){var n=cart[k].n-s;m.push(o.nombre);if(n>0)cart[k].n=n;else delete cart[k]}});
  if(m.length){guardar();['avTope','avTope2'].forEach(function(i){$(i).hidden=false;$(i).textContent='Ajustamos tu pedido porque no hay tantas unidades: '+m.join(', ')+'.'})}return m}
@@ -395,7 +395,7 @@ function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Cont
  .then(function(d){if(d&&d.productos){TOP=d.top||[];try{localStorage.setItem('bebliccomCat',JSON.stringify(d))}catch(e){}cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261223d';
+var VER='pedidos-20261223e';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
