@@ -1648,6 +1648,41 @@ $('tkBan').addEventListener('click', function (e) {
 });
 
 /* ================= Cobro ================= */
+/* Crear un cliente sin salir de la venta: la cuenta, el medio de pago y lo escrito se conservan. */
+function cajaCliNuevo(para) { return '<div id="cnBox" data-para="' + para + '" style="margin:-4px 0 14px"><button type="button" class="mini" id="cnAbrir">+ Crear cliente nuevo</button></div>'; }
+function textoCliNuevo() {
+  var b = $('cnAbrir'); if (!b) return; var t = val($('cnBox').getAttribute('data-para')).trim();
+  b.textContent = t && !clientePorNombre(t) ? '+ Crear cliente "' + t.slice(0, 30) + '"' : '+ Crear cliente nuevo';
+}
+function abrirCliNuevo() {
+  var bx = $('cnBox'), t = val(bx.getAttribute('data-para')).trim(), num = t.replace(/\D/g, ''), nom = clientePorNombre(t) || (num.length >= 5 && !/[a-z]/i.test(t)) ? '' : t;
+  bx.innerHTML = '<div class="box"><p style="margin:0 0 10px"><b>Cliente nuevo</b></p>' +
+    campo('cnNom', 'Nombre', entrada('cnNom', 'autocomplete="off" autocapitalize="words" maxlength="60" value="' + esc(nom) + '"')) +
+    '<div class="two">' + campo('cnTel', 'Celular', entrada('cnTel', 'inputmode="tel" autocomplete="off" maxlength="16"')) + campo('cnDoc', 'Cédula', entrada('cnDoc', 'inputmode="numeric" autocomplete="off" maxlength="16" value="' + (nom ? '' : clientePorNombre(t) ? '' : esc(num)) + '"')) + '</div>' +
+    (admin() ? campo('cnCupo', 'Cupo de crédito', dinero('cnCupo', 20000)) : '<p class="note">Queda con cupo $0: no se le puede fiar hasta que el administrador le asigne uno.</p>') +
+    '<p class="note">Pide celular y cédula si le vas a fiar. Lo demás se completa después en Clientes.</p><div id="cnErr"></div>' +
+    '<div class="duo"><button type="button" class="btn" id="cnOk">Crear y usar</button><button type="button" class="btn sec2" id="cnNo">Cancelar</button></div></div>';
+  $(nom ? 'cnTel' : 'cnNom').focus();
+}
+function cerrarCliNuevo() { var bx = $('cnBox'); if (!bx) return; bx.innerHTML = '<button type="button" class="mini" id="cnAbrir">+ Crear cliente nuevo</button>'; textoCliNuevo(); }
+function guardarCliNuevo(btn) {
+  var nom = val('cnNom').trim(), tel = val('cnTel').replace(/\D/g, ''), er = function (t) { $('cnErr').innerHTML = '<div class="err" role="alert">' + esc(t) + '</div>'; };
+  if (!nom) return er('Escribe el nombre.');
+  if (tel && !/^(57)?3\d{9}$/.test(tel)) return er('Revisa el celular: son 10 dígitos.');
+  if (!navigator.onLine) return er('Sin internet no se puede crear el cliente. Puedes cobrar sin cliente.');
+  var d = { codigo: '', nombre: nom, telefono: tel, documento: val('cnDoc'), correo: '', notas: '' }; if (admin()) d.cupo = soloNum(val('cnCupo'));
+  var f = F; btn.disabled = true; btn.textContent = 'Creando…';
+  run('guardarCliente', [d], function (r) {
+    recibir(r); toast(r.msg); if (F !== f || !$('cnBox')) return;
+    var c = D.clientes.filter(function (x) { return x.codigo === r.codigo; })[0];
+    $($('cnBox').getAttribute('data-para')).value = c ? c.nombre : nom; cerrarCliNuevo(); $('fErr').innerHTML = '';
+    if (F.tipo === 'cobro') previaCobro();
+  }, function (e) { if (!$('cnOk')) return; btn.disabled = false; btn.textContent = 'Crear y usar'; er(msgErr(e)); });
+}
+document.addEventListener('input', function (e) { if (e.target.id === 'cbCli' || e.target.id === 'tkCli') textoCliNuevo(); });
+document.addEventListener('click', function (e) {
+  if (e.target.id === 'cnAbrir') abrirCliNuevo(); else if (e.target.id === 'cnNo') cerrarCliNuevo(); else if (e.target.id === 'cnOk') guardarCliNuevo(e.target);
+});
 function formCobro() {
   if (!CART.length) return;
   F = { tipo: 'cobro', medio: 'Efectivo' };
@@ -1663,7 +1698,7 @@ function formCobro() {
     D.medios.concat(['Crédito cliente']).map(function (m) { return '<button type="button" class="chip" data-pick="cbMedio2" data-val="' + esc(m) + '" aria-pressed="false">' + (m === 'Crédito cliente' ? 'Crédito' : esc(m)) + '</button>'; }).join('') + '</div></div>' +
     campo('cbDivA', 'Paga con <span id="cbDivM1">el primer medio</span>', dinero('cbDivA', 0)) + '<p class="note" id="cbDivNota"></p></div>';
   h += '<div id="cbEfe">' + campo('cbRec', 'Efectivo recibido', dinero('cbRec', 0, true)) + '<div class="quick" id="cbQuick"></div></div>';
-  h += campo('cbCli', 'Cliente <span id="cbCliOpc">(opcional)</span>', entrada('cbCli', 'list="dlCli" autocomplete="off" placeholder="Escribe el nombre"'));
+  h += campo('cbCli', 'Cliente <span id="cbCliOpc">(opcional)</span>', entrada('cbCli', 'list="dlCli" autocomplete="off" placeholder="Escribe el nombre"')) + cajaCliNuevo('cbCli');
   if (admin()) h += campo('cbDesc', 'Descuento (opcional)', dinero('cbDesc', 0));
   h += '<div id="cbRes"></div>' + pie('Cobrar');
   h += '<button class="btn sec2 full" id="tkGuardar" style="margin-top:10px">' + (TICKET ? 'Guardar cambios en el ticket' : 'Guardar como ticket abierto') + '</button>';
@@ -1803,7 +1838,7 @@ function uuid() { return 'v' + Date.now().toString(36) + Math.random().toString(
 function cobrar(btn) {
   var t = totalCobro(), medio = F.medio, cliTxt = val('cbCli').trim(), c = cliTxt ? clientePorNombre(cliTxt) : null, err = '';
   var pg = pagosCobro(), efe = pg.filter(function (p) { return p.medio === 'Efectivo'; })[0];
-  if (cliTxt && !c) err = 'No encuentro ese cliente. Elígelo de la lista o créalo en Clientes.';
+  if (cliTxt && !c) err = 'No encuentro ese cliente. Elígelo de la lista o toca "Crear cliente".';
   if (pg.some(function (p) { return p.medio === 'Crédito cliente'; }) && !c) err = 'Para fiar elige el cliente.';
   if (F.div && !F.medio2) err = 'Elige el segundo medio de pago.';
   else if (F.div && F.medio2 === medio) err = 'Los dos medios deben ser distintos.';
@@ -3322,7 +3357,7 @@ function guardarDesdeCobro(btn) {
   F = { tipo: 'ticket' };
   var h = cabecera('Guardar como ticket abierto', 'El cliente sigue pidiendo y paga al final');
   h += campo('tkNom', 'Nombre del ticket', entrada('tkNom', 'maxlength="40" autocomplete="off" placeholder="Ej: Mesa 2 o el nombre del cliente"'));
-  h += campo('tkCli', 'Cliente <span>(opcional)</span>', entrada('tkCli', 'list="dlCli" autocomplete="off" placeholder="Escribe el nombre"'));
+  h += campo('tkCli', 'Cliente <span>(opcional)</span>', entrada('tkCli', 'list="dlCli" autocomplete="off" placeholder="Escribe el nombre"')) + cajaCliNuevo('tkCli');
   h += '<p class="note">' + CART.reduce(function (s, l) { return s + l.cant; }, 0) + ' productos por ' + pesos(totalCarro()) + '. Lo que va en el ticket ya no se puede vender a otro cliente.</p>' + pie('Guardar ticket');
   abrirPanel(h);
   if (c) { $('tkCli').value = c.nombre; $('tkNom').value = c.nombre; }
