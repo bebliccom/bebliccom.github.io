@@ -262,7 +262,7 @@ function cabe(k){var o=porOpc[k];if(!o)return 0;var q=k.split('|'),n=0;Object.ke
 function avisoTope(k){var o=porOpc[k];if(!cart[k]||!o||cabe(k)>0)return '';
  return '<p class="note tope">'+(k.split('|')[1]==='s'&&o.maxE!=null&&cart[k].n>=o.maxE?'No quedan más envases para vender.':o.max===1?'Es el último que queda.':'No quedan más: solo hay '+o.max+'.')+'</p>'}
 // Baja lo que ya no alcanza y devuelve los nombres cambiados
-function ajustar(){var m=[];Object.keys(cart).forEach(function(k){var o=porOpc[k];if(!o)return;var s=-cabe(k);if(s>0){var n=cart[k].n-s;m.push(o.nombre);if(n>0)cart[k].n=n;else delete cart[k]}});
+function ajustar(fuera){var m=fuera||[];Object.keys(cart).forEach(function(k){var o=porOpc[k];if(!o)return;var s=-cabe(k);if(s>0){var n=cart[k].n-s;m.push(o.nombre);if(n>0)cart[k].n=n;else delete cart[k]}});
  if(m.length){guardar();['avTope','avTope2'].forEach(function(i){$(i).hidden=false;$(i).textContent='Ajustamos tu pedido porque no hay tantas unidades: '+m.join(', ')+'.'})}return m}
 function opciones(p){var k=clave(p);
  if(p.retornable&&p.precioEnvase>0)return [
@@ -400,20 +400,26 @@ window.addEventListener('hashchange',abrirRecibo);
 // Datos
 function cargar(lista,fecha){var antes=JSON.stringify(cart);productos=lista.filter(function(p){return ORDEN.indexOf(p.categoria)>=0});
  porOpc={};productos.forEach(function(p){opciones(p).forEach(function(o){o.agotado=p.agotado;o.max=p.max;o.maxE=p.maxEnvase;porOpc[o.k]=o})});
- if(fecha){Object.keys(cart).forEach(function(k){var o=porOpc[k];if(!o||o.agotado)delete cart[k];else{cart[k].precio=o.precio;cart[k].nombre=o.nombre}});guardar();ajustar()}
- if(fecha){var f=new Date(fecha);$('act').textContent='Precios y existencias actualizados: '+f.toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}
+ if(fecha){var fuera=[];Object.keys(cart).forEach(function(k){var o=porOpc[k];if(!o||o.agotado){fuera.push(cart[k].nombre+' (agotado)');delete cart[k]}else{cart[k].precio=o.precio;cart[k].nombre=o.nombre}});guardar();ajustar(fuera)}
+ if(fecha){horaAct(fecha)}
  pintar();if($('sheet').classList.contains('on')&&antes!==JSON.stringify(cart))items()}
 $('lista').innerHTML='<p class="empty">Cargando productos…</p>';
-function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Content-Type':'application/json'},body:'{}'})
+var ULT='',TRAE=0;
+function horaAct(f){$('act').textContent='Precios y existencias actualizados: '+new Date(f).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}
+function traer(){TRAE=Date.now();fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Content-Type':'application/json'},body:'{}'})
  .then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})
- .then(function(d){if(d&&d.productos){TOP=d.top||[];try{localStorage.setItem('bebliccomCat',JSON.stringify(d))}catch(e){}cargar(d.productos,d.actualizado);pintarRecibo()}})
+ .then(function(d){if(d&&d.productos){var x=JSON.stringify([d.top,d.productos]);if(x===ULT){horaAct(d.actualizado);return}
+  if(document.activeElement&&document.activeElement.matches('input[data-n]'))return;   // está escribiendo unidades: se aplica en la siguiente
+  ULT=x;TOP=d.top||[];try{localStorage.setItem('bebliccomCat',JSON.stringify(d))}catch(e){}cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261223h';
+var VER='pedidos-20261223i';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
-revisarVersion();document.addEventListener('visibilitychange',function(){if(!document.hidden)revisarVersion()});
+revisarVersion();document.addEventListener('visibilitychange',function(){if(document.hidden)return;revisarVersion();if(Date.now()-TRAE>5000)traer()});
+// Existencias y precios al día: cada minuto, solo con la página en pantalla
+setInterval(function(){if(!document.hidden&&navigator.onLine&&Date.now()-TRAE>50000)traer()},60000);
 // Conteo por día (visitas, carritos y pedidos). No envía nada de la persona. No cuenta robots ni a quien tiene abierta la app del negocio aquí.
 function contar(ev,una){try{if(location.hostname!=='bebliccom.github.io'||navigator.webdriver||/bot|crawl|spider|lighthouse/i.test(navigator.userAgent))return;
  if(localStorage.getItem('bebliccom_auth'))return;
