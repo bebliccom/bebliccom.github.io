@@ -1660,15 +1660,41 @@ function abrirCliNuevo() {
     campo('cnNom', 'Nombre', entrada('cnNom', 'autocomplete="off" autocapitalize="words" maxlength="60" value="' + esc(nom) + '"')) +
     '<div class="two">' + campo('cnTel', 'Celular', entrada('cnTel', 'inputmode="tel" autocomplete="off" maxlength="16"')) + campo('cnDoc', 'Cédula', entrada('cnDoc', 'inputmode="numeric" autocomplete="off" maxlength="16" value="' + (nom ? '' : clientePorNombre(t) ? '' : esc(num)) + '"')) + '</div>' +
     (admin() ? campo('cnCupo', 'Cupo de crédito', dinero('cnCupo', 20000)) : '<p class="note">Queda con cupo $0: no se le puede fiar hasta que el administrador le asigne uno.</p>') +
-    '<p class="note">Pide celular y cédula si le vas a fiar. Lo demás se completa después en Clientes.</p><div id="cnErr"></div>' +
+    '<p class="note">El celular y la cédula son obligatorios para fiar. Lo demás se completa después en Clientes.</p><div id="cnErr"></div>' +
     '<div class="duo"><button type="button" class="btn" id="cnOk">Crear y usar</button><button type="button" class="btn sec2" id="cnNo">Cancelar</button></div></div>';
   $(nom ? 'cnTel' : 'cnNom').focus();
+}
+/* Para fiar, el cliente debe tener celular y cédula. Si faltan, se completan aquí mismo. */
+function fiando() { return !!F && F.tipo === 'cobro' && pagosCobro().some(function (p) { return p.medio === 'Crédito cliente'; }); }
+function celBien(t) { return /^(57)?3\d{9}$/.test(String(t || '').replace(/\D/g, '')); }
+function docBien(t) { return String(t || '').replace(/[^0-9A-Za-z]/g, '').length >= 5; }
+function faltaFiar(c) { return [celBien(c.telefono) ? '' : 'celular', docBien(c.documento) ? '' : 'cédula'].filter(Boolean); }
+function pintarFaltan() {
+  var bx = $('cdBox'); if (!bx) return;
+  var c = fiando() ? clientePorNombre(val('cbCli')) : null, f = c ? faltaFiar(c) : [], k = f.length ? c.codigo + f.join() : '';
+  if (bx.getAttribute('data-k') === k) return;   // no borrar lo que se está escribiendo
+  bx.setAttribute('data-k', k);
+  bx.innerHTML = k ? '<div class="box" style="margin:0 0 14px"><p style="margin:0 0 10px"><b>Para fiarle a ' + esc(c.nombre) + ' falta: ' + f.join(' y ') + '</b></p><div class="two">' +
+    campo('cdTel', 'Celular', entrada('cdTel', 'inputmode="tel" autocomplete="off" maxlength="16" value="' + esc(c.telefono || '') + '"')) + campo('cdDoc', 'Cédula', entrada('cdDoc', 'inputmode="numeric" autocomplete="off" maxlength="16" value="' + esc(c.documento || '') + '"')) +
+    '</div><div id="cdErr"></div><button type="button" class="btn full" id="cdOk">Guardar datos</button></div>' : '';
+}
+function guardarFaltan(btn) {
+  var c = clientePorNombre(val('cbCli')), er = function (t) { $('cdErr').innerHTML = '<div class="err" role="alert">' + esc(t) + '</div>'; }; if (!c) return;
+  if (!celBien(val('cdTel'))) return er('Escribe un celular de 10 dígitos.');
+  if (!docBien(val('cdDoc'))) return er('Escribe el número de cédula.');
+  if (!navigator.onLine) return er('Sin internet no se pueden guardar los datos. Cobra con otro medio.');
+  var f = F; btn.disabled = true; btn.textContent = 'Guardando…';
+  run('guardarCliente', [{ codigo: c.codigo, nombre: c.nombre, telefono: val('cdTel').replace(/\D/g, ''), documento: val('cdDoc'), correo: c.correo || '', notas: c.notas || '' }], function (r) {
+    recibir(r); toast('Datos de ' + c.nombre + ' guardados.'); if (F === f && $('cdBox')) { $('fErr').innerHTML = ''; previaCobro(); }
+  }, function (e) { if (!$('cdOk')) return; btn.disabled = false; btn.textContent = 'Guardar datos'; er(msgErr(e)); });
 }
 function cerrarCliNuevo() { var bx = $('cnBox'); if (!bx) return; bx.innerHTML = '<button type="button" class="mini" id="cnAbrir">+ Crear cliente nuevo</button>'; textoCliNuevo(); }
 function guardarCliNuevo(btn) {
   var nom = val('cnNom').trim(), tel = val('cnTel').replace(/\D/g, ''), er = function (t) { $('cnErr').innerHTML = '<div class="err" role="alert">' + esc(t) + '</div>'; };
   if (!nom) return er('Escribe el nombre.');
   if (tel && !/^(57)?3\d{9}$/.test(tel)) return er('Revisa el celular: son 10 dígitos.');
+  if (fiando() && !celBien(tel)) return er('Para fiar, escribe su celular de 10 dígitos.');
+  if (fiando() && !docBien(val('cnDoc'))) return er('Para fiar, escribe su número de cédula.');
   if (!navigator.onLine) return er('Sin internet no se puede crear el cliente. Puedes cobrar sin cliente.');
   var d = { codigo: '', nombre: nom, telefono: tel, documento: val('cnDoc'), correo: '', notas: '' }; if (admin()) d.cupo = soloNum(val('cnCupo'));
   var f = F; btn.disabled = true; btn.textContent = 'Creando…';
@@ -1681,7 +1707,7 @@ function guardarCliNuevo(btn) {
 }
 document.addEventListener('input', function (e) { if (e.target.id === 'cbCli' || e.target.id === 'tkCli') textoCliNuevo(); });
 document.addEventListener('click', function (e) {
-  if (e.target.id === 'cnAbrir') abrirCliNuevo(); else if (e.target.id === 'cnNo') cerrarCliNuevo(); else if (e.target.id === 'cnOk') guardarCliNuevo(e.target);
+  if (e.target.id === 'cnAbrir') abrirCliNuevo(); else if (e.target.id === 'cnNo') cerrarCliNuevo(); else if (e.target.id === 'cnOk') guardarCliNuevo(e.target); else if (e.target.id === 'cdOk') guardarFaltan(e.target);
 });
 function formCobro() {
   if (!CART.length) return;
@@ -1698,7 +1724,7 @@ function formCobro() {
     D.medios.concat(['Crédito cliente']).map(function (m) { return '<button type="button" class="chip" data-pick="cbMedio2" data-val="' + esc(m) + '" aria-pressed="false">' + (m === 'Crédito cliente' ? 'Crédito' : esc(m)) + '</button>'; }).join('') + '</div></div>' +
     campo('cbDivA', 'Paga con <span id="cbDivM1">el primer medio</span>', dinero('cbDivA', 0)) + '<p class="note" id="cbDivNota"></p></div>';
   h += '<div id="cbEfe">' + campo('cbRec', 'Efectivo recibido', dinero('cbRec', 0, true)) + '<div class="quick" id="cbQuick"></div></div>';
-  h += campo('cbCli', 'Cliente <span id="cbCliOpc">(opcional)</span>', entrada('cbCli', 'list="dlCli" autocomplete="off" placeholder="Escribe el nombre"')) + cajaCliNuevo('cbCli');
+  h += campo('cbCli', 'Cliente <span id="cbCliOpc">(opcional)</span>', entrada('cbCli', 'list="dlCli" autocomplete="off" placeholder="Escribe el nombre"')) + cajaCliNuevo('cbCli') + '<div id="cdBox"></div>';
   if (admin()) h += campo('cbDesc', 'Descuento (opcional)', dinero('cbDesc', 0));
   h += '<div id="cbRes"></div>' + pie('Cobrar');
   h += '<button class="btn sec2 full" id="tkGuardar" style="margin-top:10px">' + (TICKET ? 'Guardar cambios en el ticket' : 'Guardar como ticket abierto') + '</button>';
@@ -1784,6 +1810,7 @@ function pagosCobro() {
 }
 function nomMedio(m) { return m === 'Crédito cliente' ? 'Crédito' : m; }
 function previaCobro() {
+  pintarFaltan();
   if (!F || F.tipo !== 'cobro') return;
   var t = totalCobro(), pg = pagosCobro(), h = '<div class="row" style="font-size:18px"><span>Total</span><strong class="big">' + pesos(t) + '</strong></div>';
   if (F.div) {
@@ -1840,6 +1867,7 @@ function cobrar(btn) {
   var pg = pagosCobro(), efe = pg.filter(function (p) { return p.medio === 'Efectivo'; })[0];
   if (cliTxt && !c) err = 'No encuentro ese cliente. Elígelo de la lista o toca "Crear cliente".';
   if (pg.some(function (p) { return p.medio === 'Crédito cliente'; }) && !c) err = 'Para fiar elige el cliente.';
+  else if (c && fiando() && faltaFiar(c).length) err = 'Para fiarle a ' + c.nombre + ' completa su ' + faltaFiar(c).join(' y ') + ' en el recuadro.';
   if (F.div && !F.medio2) err = 'Elige el segundo medio de pago.';
   else if (F.div && F.medio2 === medio) err = 'Los dos medios deben ser distintos.';
   else if (F.div && !(pg[0].valor > 0 && pg[1].valor > 0)) err = 'Escribe cuánto paga con ' + nomMedio(medio) + ' (menos que el total).';
