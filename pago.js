@@ -1,8 +1,8 @@
 /* Bebliccom · QR de pago Bre-B con el valor del pedido. Lo usan la app y la página de pedidos.
    Formato público "Campos QR Code EMVCo" (EASPBV): QR estático (01=11) con valor (54). Si el QR trae valor, el cliente no lo digita.
    TEXTO es el contenido de pedidos/qr-pago.png: si cambia la llave, cambiar los dos.
-   PAGO_VALOR: false = se sigue mostrando el QR sin valor. Se enciende después de probarlo con Nequi y otro banco. */
-var PAGO_VALOR = false;
+   PAGO_VALOR: false = se sigue mostrando el QR sin valor. Encendido el 23 dic 2026 después de recibir un pago real de $1.000. */
+var PAGO_VALOR = true;
 var PAGO_TEXTO = '00020101021126320014CO.COM.RBM.LLA0510008945264749250014CO.COM.RBM.RED0103RBM50310013CO.COM.RBM.CU0110008945264751250013CO.COM.RBM.CA010499995204999953031705802CO5921BEBLICCOM CAMILO LEON60050504561050504562200703000080200110363180270016CO.COM.RBM.CANAL0103APP81250015CO.COM.RBM.CIVA01020382260014CO.COM.RBM.IVA01040.0083270015CO.COM.RBM.BASE01040.0084250015CO.COM.RBM.CINC01020385260014CO.COM.RBM.INC01040.0090430016CO.COM.RBM.TRXID0119000000Lb7YEwrF6qRVe91460014CO.COM.RBM.SEC0124xFoF9xL1klgFCpW29ivclKZ263040F2B';
 function pagoCRC(s) {
   var c = 0xFFFF;

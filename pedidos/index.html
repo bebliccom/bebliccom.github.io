@@ -225,7 +225,7 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 <button class="btn ghost" id="recIr" style="width:100%">Ir a la tienda</button>
 </div></div>
 
-<script src="../pago.js?v=1" defer></script>
+<script src="../pago.js?v=2" defer></script>
 <script>
 (function(){
 var URL_CATALOGO='https://ukxqgvbqnrlygclmlkzc.supabase.co/rest/v1/rpc/catalogo_publico', CLAVE='sb_publishable_gHOU7waeWuij23nzdqwh2g_lAM7BBcK';
@@ -439,7 +439,7 @@ function traer(){if(PEND)return;TRAE=Date.now();fetch(URL_CATALOGO,{method:'POST
   ULT=x;TOP=d.top||[];try{localStorage.setItem('bebliccomCat',JSON.stringify(d))}catch(e){}cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261223j';
+var VER='pedidos-20261223k';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
@@ -555,7 +555,7 @@ pintarCta();if(TOK)refrescar().then(enviarPend);
 var PAGO={llave:'0089452647',titular:'BEBLICCOM · Camilo Leon',qr:'qr-pago.png'},PVER='';
 function porLlave(m){return /Nequi|Daviplata|Transferencia/.test(m)}
 function cajaPago(nota,v){var q=v&&typeof PAGO_VALOR!=='undefined'&&PAGO_VALOR?pagoQR(v):'',src=q||PAGO.qr;return '<h3>Paga con llave Bre-B</h3><p>Llave: <b style="font-size:19px;letter-spacing:.5px">'+esc(PAGO.llave)+'</b><br>'+esc(PAGO.titular)+'</p><p class="small">Desde Nequi, Daviplata o la app de tu banco.</p><div class="acc" style="justify-content:center"><button type="button" data-copiar="1">Copiar llave</button></div>'+
- (q?'<p style="text-align:center;margin-top:12px"><b>Este QR ya trae el valor: '+fmt(v)+'</b></p>':'')+'<img src="'+src+'" alt="Código QR para pagar'+(q?' '+fmt(v):'')+' a Bebliccom con la llave '+esc(PAGO.llave)+'" width="240" height="240" style="display:block;margin:12px auto 4px"><p class="small" style="text-align:center"><a href="'+src+'" download="QR pago Bebliccom.png">Guardar QR</a> para abrirlo desde tu app</p><p class="small" style="margin-top:8px"><b>'+esc(nota)+'</b> Revisa que salga el nombre de Bebliccom y envía el comprobante por WhatsApp.</p>'}
+ (q?'<p style="text-align:center;margin-top:12px"><b>Este QR ya trae el valor: '+fmt(v)+'</b><br><span class="small">Si tu app no lo acepta, usa la llave.</span></p>':'')+'<img src="'+src+'" alt="Código QR para pagar'+(q?' '+fmt(v):'')+' a Bebliccom con la llave '+esc(PAGO.llave)+'" width="240" height="240" style="display:block;margin:12px auto 4px"><p class="small" style="text-align:center"><a href="'+src+'" download="QR pago Bebliccom.png">Guardar QR</a> para abrirlo desde tu app</p><p class="small" style="margin-top:8px"><b>'+esc(nota)+'</b> Revisa que salga el nombre de Bebliccom y envía el comprobante por WhatsApp.</p>'}
 function avisoPago(o,t){var b=$('okPago');b.hidden=!porLlave(o.pago);if(!b.hidden)b.innerHTML=cajaPago(o.tipo==='Domicilio'?'Antes de pagar, espera a que te confirmemos el total con el domicilio.':'Antes de pagar, espera a que confirmemos tu pedido. Total: '+fmt(t)+'.',o.tipo==='Domicilio'?0:t)}
 document.addEventListener('click',function(e){var b=e.target.closest('[data-copiar],[data-pago]');if(!b)return;
  if(b.hasAttribute('data-copiar')){var ok=function(){b.textContent='Llave copiada'};if(navigator.clipboard)navigator.clipboard.writeText(PAGO.llave).then(ok).catch(function(){});return}
