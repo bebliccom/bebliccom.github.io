@@ -203,6 +203,7 @@ label.chk{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400;fon
 <button class="btn ghost" id="recIr" style="width:100%">Ir a la tienda</button>
 </div></div>
 
+<script src="../pago.js?v=1"></script>
 <script>
 (function(){
 var URL_CATALOGO='https://ukxqgvbqnrlygclmlkzc.supabase.co/rest/v1/rpc/catalogo_publico', CLAVE='sb_publishable_gHOU7waeWuij23nzdqwh2g_lAM7BBcK';
@@ -365,7 +366,7 @@ function traer(){fetch(URL_CATALOGO,{method:'POST',headers:{'apikey':CLAVE,'Cont
  .then(function(d){if(d&&d.productos){cargar(d.productos,d.actualizado);pintarRecibo()}})
  .catch(function(){pintarRecibo();if(!productos.length)$('lista').innerHTML='<p class="empty">No pudimos cargar los productos. Revisa tu conexión y vuelve a intentar, o escríbenos por WhatsApp.</p>'})}
 // Si el navegador abrió una copia vieja, carga la publicada (una sola vez por versión; el carrito se conserva)
-var VER='pedidos-20261222m';
+var VER='pedidos-20261223a';
 function revisarVersion(){fetch('./?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){var m=/var VER='([\w-]+)'/.exec(h);
  if(!m||m[1]===VER||document.querySelector('.sheet.on'))return;var k='bebliccomVer';if(sessionStorage.getItem(k)===m[1])return;sessionStorage.setItem(k,m[1]);
  location.replace(location.pathname+'?v='+m[1]+location.hash)}).catch(function(){})}
@@ -414,7 +415,7 @@ function pintarCta(){$('ctaFuera').hidden=!!CTA;$('ctaDentro').hidden=!CTA;if(!C
  $('peds').innerHTML=l.length?l.map(function(p){var e=EST[p.estado];
   return (p===pc?'<div class="sec">CANCELADOS</div>':'')+'<article class="ped"><div class="c"><span class="small">'+esc(new Date(p.fecha).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))+' · '+esc(p.id)+'</span><span class="est '+e[2]+'">'+e[0]+'</span></div><ul>'+
   p.lineas.map(function(x){return '<li>'+x.cant+' × '+esc(x.nombre)+'</li>'}).join('')+'</ul><div class="c"><b class="t">'+fmt(p.total)+'</b><span class="small">'+esc(p.entrega)+' · '+esc(p.pago)+'</span></div>'+(e[1]||p.motivo?'<p class="small" style="margin-top:6px">'+esc(p.motivo||e[1])+'</p>':'')+
-  '<div class="acc"><button type="button" data-prec="'+esc(p.id)+'">Ver recibo</button><button type="button" data-prep="'+esc(p.id)+'">Repetir pedido</button>'+(l===pe&&porLlave(p.pago)?'<button type="button" data-pago="'+esc(p.id)+'">'+(PVER===p.id?'Ocultar pago':'Ver llave de pago')+'</button>':'')+(p.estado==='Enviado'?'<button type="button" data-pcan="'+esc(p.id)+'">Cancelar</button>':'')+'</div>'+(PVER===p.id&&l===pe?'<div style="border-top:1px solid #ECE4D2;margin-top:12px;padding-top:12px">'+cajaPago(p.entrega==='Domicilio'?'Antes de pagar, espera a que te confirmemos el total con el domicilio.':'Antes de pagar, espera a que confirmemos tu pedido.')+'</div>':'')+'</article>'}).join('')
+  '<div class="acc"><button type="button" data-prec="'+esc(p.id)+'">Ver recibo</button><button type="button" data-prep="'+esc(p.id)+'">Repetir pedido</button>'+(l===pe&&porLlave(p.pago)?'<button type="button" data-pago="'+esc(p.id)+'">'+(PVER===p.id?'Ocultar pago':'Ver llave de pago')+'</button>':'')+(p.estado==='Enviado'?'<button type="button" data-pcan="'+esc(p.id)+'">Cancelar</button>':'')+'</div>'+(PVER===p.id&&l===pe?'<div style="border-top:1px solid #ECE4D2;margin-top:12px;padding-top:12px">'+cajaPago(p.entrega==='Domicilio'?'Antes de pagar, espera a que te confirmemos el total con el domicilio.':'Antes de pagar, espera a que confirmemos tu pedido.',p.entrega==='Domicilio'?0:p.total)+'</div>':'')+'</article>'}).join('')
   :'<p class="empty">'+(VPED==='p'?'No tienes pedidos pendientes.':'Aquí verás tus pedidos entregados.')+'</p>'}
 // ===== Mi crédito y abonos =====
 function falta(){var k=CTA&&CTA.credito;return k?Math.max(0,k.saldo-k.porConfirmar):0}
@@ -459,9 +460,9 @@ pintarCta();if(TOK)refrescar().then(enviarPend);
 // ===== Pago con llave Bre-B (si cambia la llave, cambiar también qr-pago.png) =====
 var PAGO={llave:'0089452647',titular:'BEBLICCOM · Camilo Leon',qr:'qr-pago.png'},PVER='';
 function porLlave(m){return /Nequi|Daviplata|Transferencia/.test(m)}
-function cajaPago(nota){return '<h3>Paga con llave Bre-B</h3><p>Llave: <b style="font-size:19px;letter-spacing:.5px">'+esc(PAGO.llave)+'</b><br>'+esc(PAGO.titular)+'</p><p class="small">Desde Nequi, Daviplata o la app de tu banco.</p><div class="acc" style="justify-content:center"><button type="button" data-copiar="1">Copiar llave</button></div>'+
- '<img src="'+PAGO.qr+'" alt="Código QR para pagar a Bebliccom con la llave '+esc(PAGO.llave)+'" width="240" height="240" style="display:block;margin:12px auto 4px"><p class="small" style="text-align:center"><a href="'+PAGO.qr+'" download="QR pago Bebliccom.png">Guardar QR</a> para abrirlo desde tu app</p><p class="small" style="margin-top:8px"><b>'+esc(nota)+'</b> Revisa que salga el nombre de Bebliccom y envía el comprobante por WhatsApp.</p>'}
-function avisoPago(o,t){var b=$('okPago');b.hidden=!porLlave(o.pago);if(!b.hidden)b.innerHTML=cajaPago(o.tipo==='Domicilio'?'Antes de pagar, espera a que te confirmemos el total con el domicilio.':'Antes de pagar, espera a que confirmemos tu pedido. Total: '+fmt(t)+'.')}
+function cajaPago(nota,v){var q=v&&typeof PAGO_VALOR!=='undefined'&&PAGO_VALOR?pagoQR(v):'',src=q||PAGO.qr;return '<h3>Paga con llave Bre-B</h3><p>Llave: <b style="font-size:19px;letter-spacing:.5px">'+esc(PAGO.llave)+'</b><br>'+esc(PAGO.titular)+'</p><p class="small">Desde Nequi, Daviplata o la app de tu banco.</p><div class="acc" style="justify-content:center"><button type="button" data-copiar="1">Copiar llave</button></div>'+
+ (q?'<p style="text-align:center;margin-top:12px"><b>Este QR ya trae el valor: '+fmt(v)+'</b></p>':'')+'<img src="'+src+'" alt="Código QR para pagar'+(q?' '+fmt(v):'')+' a Bebliccom con la llave '+esc(PAGO.llave)+'" width="240" height="240" style="display:block;margin:12px auto 4px"><p class="small" style="text-align:center"><a href="'+src+'" download="QR pago Bebliccom.png">Guardar QR</a> para abrirlo desde tu app</p><p class="small" style="margin-top:8px"><b>'+esc(nota)+'</b> Revisa que salga el nombre de Bebliccom y envía el comprobante por WhatsApp.</p>'}
+function avisoPago(o,t){var b=$('okPago');b.hidden=!porLlave(o.pago);if(!b.hidden)b.innerHTML=cajaPago(o.tipo==='Domicilio'?'Antes de pagar, espera a que te confirmemos el total con el domicilio.':'Antes de pagar, espera a que confirmemos tu pedido. Total: '+fmt(t)+'.',o.tipo==='Domicilio'?0:t)}
 document.addEventListener('click',function(e){var b=e.target.closest('[data-copiar],[data-pago]');if(!b)return;
  if(b.hasAttribute('data-copiar')){var ok=function(){b.textContent='Llave copiada'};if(navigator.clipboard)navigator.clipboard.writeText(PAGO.llave).then(ok).catch(function(){});return}
  var id=b.getAttribute('data-pago');PVER=PVER===id?'':id;pintarCta()});

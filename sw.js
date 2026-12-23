@@ -1,6 +1,6 @@
 /* Bebliccom · funciona sin internet: guarda la app en el celular. Los datos van aparte (copia en el celular + cola de ventas). */
-var VERSION = 'beb-v10';
-var BASE = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'logo-192.png', 'logo-512.png', 'qr-pedidos.png', 'pedidos/qr-pago.png',
+var VERSION = 'beb-v11';
+var BASE = ['./', 'index.html', 'config.js', 'pago.js?v=1', 'manifest.webmanifest', 'logo-192.png', 'logo-512.png', 'qr-pedidos.png', 'pedidos/qr-pago.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(BASE); }).then(function () { return self.skipWaiting(); }));

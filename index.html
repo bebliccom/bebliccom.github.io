@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
+<script src="pago.js?v=1"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Inter:wght@400;500;600;700&display=swap">
 <style>
 :root{--g:#2B2B2B;--o:#D4AF37;--od:#8A6D1D;--m:#F7F1E3;--b:#fff;--l:#ECE4D2;--t2:#5A5A5A;--red:#B3261E;--redbg:#FCE8E6;--amb:#8A5A00;--ambbg:#FFF1D6;--grn:#1E6B3A;--grnbg:#E3F3E8}
@@ -1750,9 +1751,40 @@ function previaCobro() {
     var c = clientePorNombre(val('cbCli'));
     if (c) { h += '<p class="note">' + esc(c.nombre) + ' debe hoy ' + pesos(c.saldo) + '. Se fían ' + pesos(fia.valor) + '. Plazo ' + (c.plazo || 15) + ' días.</p>'; if (c.saldo + fia.valor > c.cupo) h += '<div class="warn">Con esta venta queda debiendo ' + pesos(c.saldo + fia.valor) + ', por encima de su cupo de ' + pesos(c.cupo) + '.' + (admin() ? '' : ' Solo el administrador puede autorizarlo.') + '</div>'; }
   }
-  $('cbRes').innerHTML = h;
+  $('cbRes').innerHTML = h + qrCobro(pg);
   $('fOk').textContent = 'Cobrar ' + pesos(t);
 }
+/* QR con el valor exacto de lo que se paga por transferencia; cambia solo si cambia la cuenta. */
+function valorQR(pg) { var p = pg.filter(function (x) { return x.medio === 'Transferencia'; })[0]; return p ? p.valor : 0; }
+function qrCobro(pg) {
+  var v = typeof PAGO_VALOR !== 'undefined' && PAGO_VALOR ? valorQR(pg) : 0, img = v > 0 && F.qr ? pagoQR(v) : '';
+  if (!(v > 0)) return '';
+  if (!F.qr) return '<button type="button" class="btn sec2 full" id="cbQR" style="margin:10px 0">Mostrar QR para pagar ' + pesos(v) + '</button>';
+  if (!img) return '<div class="err">No se pudo crear el QR. Usa la llave ' + PAGO.llave + '.</div>';
+  return '<div class="box" style="text-align:center;margin:10px 0"><b>Paga ' + pesos(v) + '</b><img src="' + img + '" alt="QR para pagar ' + pesos(v) + ' con la llave ' + PAGO.llave + '" width="260" height="260" style="display:block;margin:6px auto;border-radius:10px"><div>Llave Bre-B: <b>' + PAGO.llave + '</b></div><div class="note">' + esc(PAGO.titular) + '</div>' +
+    '<div class="acts" style="margin-top:10px"><button type="button" class="btn sec2" id="cbQRc">Enviar QR al cliente</button><button type="button" class="btn sec2" id="cbQR">Ocultar QR</button></div><p class="note">Cobra cuando veas el pago en Nequi.</p></div>';
+}
+function enviarQR(v) {
+  var src = pagoQR(v); if (!src) return;
+  cargarImg(src).then(function (im) {
+    if (!im) return toast('No se pudo crear la imagen.', true);
+    var c = document.createElement('canvas'), x = c.getContext('2d'), L = im.width, W = Math.max(L + 40, 700); c.width = W; c.height = L + 250;
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, c.height); x.textAlign = 'center'; x.fillStyle = '#2B2B2B';
+    x.font = '800 34px Poppins, Arial, sans-serif'; x.fillText('bebliccom', W / 2, 56); x.font = '800 46px Poppins, Arial, sans-serif'; x.fillText('Paga ' + pesos(v), W / 2, 116);
+    x.drawImage(im, Math.round((W - L) / 2), 130);
+    x.font = '700 28px Inter, Arial, sans-serif'; x.fillText('Llave Bre-B: ' + PAGO.llave, W / 2, L + 166); x.font = '400 22px Inter, Arial, sans-serif'; x.fillText(PAGO.titular, W / 2, L + 200);
+    c.toBlob(function (b) {
+      if (!b) return; var f = new File([b], 'Pago Bebliccom ' + v + '.png', { type: 'image/png' });
+      try { if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], title: 'Pago Bebliccom' }).catch(function () {}); return; } } catch (e) {}
+      var a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+    }, 'image/png');
+  });
+}
+document.addEventListener('click', function (e) {
+  if (!F || F.tipo !== 'cobro') return;
+  if (e.target.id === 'cbQR') { F.qr = !F.qr; previaCobro(); }
+  if (e.target.id === 'cbQRc') enviarQR(valorQR(pagosCobro()));
+});
 function uuid() { return 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function cobrar(btn) {
   var t = totalCobro(), medio = F.medio, cliTxt = val('cbCli').trim(), c = cliTxt ? clientePorNombre(cliTxt) : null, err = '';
